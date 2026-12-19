@@ -1,0 +1,269 @@
+import json
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+from typer.testing import CliRunner
+
+from cita_dni import cli
+from cita_dni.config import Profile, load_profile
+from cita_dni.errors import ExitCode
+from cita_dni.session import SessionStore
+from cita_dni.site import SiteClient
+from conftest import FakeSite
+
+runner = CliRunner()
+
+
+@pytest.fixture(autouse=True)
+def fake_client(site: FakeSite, dirs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def make(opts: cli.Options, store: SessionStore | None = None) -> SiteClient:
+        return SiteClient(
+            store or SessionStore(),
+            transport=httpx.MockTransport(site.handler),
+            sleep=lambda _: None,
+        )
+
+    monkeypatch.setattr(cli, "_client", make)
+
+
+def run(*args: str) -> tuple[int, dict[str, Any]]:
+    """Salida por defecto (JSON): resultados en stdout; errores en stderr y stdout vacío."""
+    result = runner.invoke(cli.app, list(args))
+    if result.stdout.strip():
+        return result.exit_code, json.loads(result.stdout)
+    data = json.loads(result.stderr)
+    assert set(data) == {"error"} and data["error"]["exit_code"] == result.exit_code
+    return result.exit_code, data
+
+
+def test_provinces_without_session() -> None:
+    code, data = run("provinces")
+    assert code == 0 and data["ok"] is True
+    assert {"code": "15", "name": "A Coruña"} in data["provinces"]
+
+
+def test_profile_set_validates_and_masks(dirs: Path) -> None:
+    code, data = run(
+        "profile", "set", "--dni", "12345678A", "--team", "15771L6D1", "--valid-until", "2030-01-01"
+    )
+    assert code == ExitCode.PROFILE and data["error"]["type"] == "profile"
+
+    code, data = run(
+        "profile",
+        "set",
+        "--dni",
+        "12345678-z",
+        "--team",
+        "15771l6d1",
+        "--valid-until",
+        "2030-01-01",
+        "--phone",
+        "+34 600 000 000",
+    )
+    assert code == 0
+    assert data["profile"]["document"] == "*****678Z"
+    assert "12345678" not in json.dumps(data)
+    saved = load_profile()
+    assert (saved.valid_until, saved.team, saved.phone) == ("01/01/2030", "15771L6D1", "600000000")
+    assert (dirs / "config" / "profile.toml").stat().st_mode & 0o077 == 0
+
+
+def test_login_two_steps_for_agents(profile: Profile, site: FakeSite) -> None:
+    code, data = run("login")
+    assert code == ExitCode.NEEDS_HUMAN
+    assert data["status"] == "captcha_required"
+    assert Path(data["captcha_image"]).exists()
+    assert "No intentes resolverlo" in data["next_step"]
+
+    code, data = run("login", "--captcha", "WRONG")
+    assert code == ExitCode.NEEDS_HUMAN
+    assert data["status"] == "captcha_required" and data["previous_error"]
+
+    code, data = run("login", "--captcha", "AB12")
+    assert code == 0 and data["status"] == "logged_in"
+
+    code, data = run("status")
+    assert code == 0 and data["logged_in"] is True
+
+
+def test_commands_without_session_exit_3(profile: Profile) -> None:
+    code, data = run("offices", "--province", "15")
+    assert code == ExitCode.NOT_LOGGED_IN
+    assert data["error"]["type"] == "not_logged_in"
+    assert "cita-dni login" in data["error"]["hint"]
+
+
+def logged_in() -> None:
+    run("login")
+    code, _ = run("login", "--captcha", "AB12")
+    assert code == 0
+
+
+def test_offices_slots_quick(profile: Profile) -> None:
+    logged_in()
+    code, data = run("offices", "--province", "coruña")
+    assert code == 0 and len(data["offices"]) == 6
+
+    code, data = run("slots", "--office", "15771l6d1", "--days", "1")
+    assert code == 0
+    assert data["slots"][0] == {
+        "date": "2027-02-03",
+        "time": "11:48",
+        "office_code": "15771L6D1",
+        "office_name": "U.D. DE SANTIAGO DE COMPOSTELA",
+        "free": 1,
+    }
+    assert data["more_days"]
+
+    code, data = run("quick", "--province", "15", "--tramite", "ambos", "-w", "lun,mar")
+    assert code == 0 and data["slots"][0]["date"] == "2026-12-21"
+
+
+def test_book_requires_explicit_yes(profile: Profile, site: FakeSite) -> None:
+    logged_in()
+    args = ("book", "--office", "15771L6D1", "--date", "2027-02-03", "--time", "12:48")
+    code, data = run(*args)
+    assert code == ExitCode.NEEDS_HUMAN
+    assert data["status"] == "confirmation_required"
+    assert data["summary"]["time"] == "12:48"
+    assert "Confirmo que he leído este aviso" in data["privacy_notice"]
+    assert data["contact"]["email"] == "p***@example.com"
+    assert "GestionarCita_solicitar.action" not in site.paths()
+
+    code, data = run(*args, "--dry-run")
+    assert code == 0 and data["status"] == "dry_run"
+    assert "GestionarCita_solicitar.action" not in site.paths()
+
+    code, data = run(*args, "--yes")
+    assert code == 0 and data["status"] == "booked" and data["number"] == "D654321"
+    assert data["appointment"]["date"] == "2027-02-03"
+    assert Path(data["receipt_pdf"]).read_bytes().startswith(b"%PDF")
+    assert "00000000" not in json.dumps(data)  # sin el documento completo
+    assert site.paths().count("GestionarCita_solicitar.action") == 1
+
+    # Con una cita de DNI activa la web ya no ofrece DNI: no se intenta reservar otra.
+    code, data = run(*args, "--yes")
+    assert code == ExitCode.REJECTED and "appointments" in data["error"]["hint"]
+    assert site.paths().count("GestionarCita_solicitar.action") == 1
+
+
+def test_book_rejects_bad_input(profile: Profile) -> None:
+    code, data = run("book", "--office", "X", "--date", "mañana", "--time", "10:00")
+    assert code == ExitCode.USAGE and data["error"]["type"] == "usage"
+
+
+def test_appointments_cancel_and_receipt(profile: Profile, site: FakeSite, dirs: Path) -> None:
+    logged_in()
+    code, data = run("appointments")
+    assert code == 0 and data["appointments"] == []
+
+    site.has_appointment = True
+    code, data = run("appointments")
+    assert [a["number"] for a in data["appointments"]] == ["D654321"]
+    assert data["appointments"][0]["payment_status"] == "No Pagado"
+
+    code, data = run("cancel", "--number", "X999")
+    assert code == ExitCode.REJECTED
+
+    code, data = run("cancel", "--number", "d654321")
+    assert code == ExitCode.NEEDS_HUMAN and data["status"] == "confirmation_required"
+    assert not site.cancelled and "GestionarCita_anular.action" not in site.paths()
+
+    code, data = run("cancel", "--number", "D654321", "--yes")
+    assert code == 0 and data["status"] == "cancelled" and site.cancelled
+
+
+def test_uncertain_booking_exit_6(profile: Profile, site: FakeSite) -> None:
+    logged_in()
+    site.routes["GestionarCita_solicitar.action"] = lambda r: httpx.Response(
+        200,
+        text="<html><div class='CONTENIDO'><h1>Algo raro</h1>"
+        "<p>Documento 12345678Z</p></div></html>",
+    )
+    code, data = run(
+        "book", "--office", "15771L6D1", "--date", "2027-02-03", "--time", "12:48", "--yes"
+    )
+    assert code == 6 and data["status"] == "uncertain"
+    assert "appointments" in data["next_step"]
+    assert "12345678Z" not in json.dumps(data)
+
+
+def test_cancel_dry_run_and_profile_mask(profile: Profile, site: FakeSite) -> None:
+    logged_in()
+    site.has_appointment = True
+    code, data = run("cancel", "--number", "D654321", "--dry-run")
+    assert code == 0 and data["status"] == "dry_run" and not site.cancelled
+    code, data = run("profile", "show")
+    assert data["profile"]["valid_until"] == "**/**/2030"
+
+
+def test_bad_inputs_are_usage_errors(profile: Profile) -> None:
+    logged_in()
+    code, _ = run("book", "--office", "15771L6D1", "--date", "", "--time", "12:48")
+    assert code == ExitCode.USAGE
+    code, _ = run(
+        "book", "--office", "15771L6D1", "--date", "2027-02-03", "--time", "12:48", "--phone", "123"
+    )
+    assert code == ExitCode.USAGE
+
+
+def test_errors_go_to_stderr_as_json(profile: Profile) -> None:
+    result = runner.invoke(cli.app, ["offices", "--province", "15"])
+    assert result.exit_code == ExitCode.NOT_LOGGED_IN and result.stdout == ""
+    error = json.loads(result.stderr)["error"]
+    assert error["type"] == "not_logged_in" and error["exit_code"] == ExitCode.NOT_LOGGED_IN
+
+
+def test_pretty_format_for_people(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = runner.invoke(cli.app, ["--format", "pretty", "provinces"])
+    assert result.exit_code == 0 and "15  A Coruña" in result.stdout
+    monkeypatch.setenv("CITA_DNI_FORMAT", "pretty")
+    assert "15  A Coruña" in runner.invoke(cli.app, ["provinces"]).stdout
+    # --json (alias de compatibilidad) gana a la variable de entorno
+    assert json.loads(runner.invoke(cli.app, ["--json", "provinces"]).stdout)["ok"] is True
+
+
+def test_typer_usage_errors_are_json_on_stderr(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["offices"])  # falta --province
+    assert exit_info.value.code == ExitCode.USAGE
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    error = json.loads(captured.err)["error"]
+    assert error["type"] == "usage" and "--province" in error["message"]
+
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["--format", "xml", "provinces"])
+    assert exit_info.value.code == ExitCode.USAGE
+    assert "pretty" in json.loads(capsys.readouterr().err)["error"]["message"]
+
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["--format", "pretty", "offices"])
+    assert exit_info.value.code == ExitCode.USAGE
+    captured = capsys.readouterr()
+    assert "--province" in captured.err and not captured.err.lstrip().startswith("{")
+
+
+def test_doctor(dirs: Path, site: FakeSite) -> None:
+    code, data = run("doctor", "--offline")
+    assert code == ExitCode.PROFILE and data["status"] == "problems"
+    failed = [c for c in data["checks"] if c["status"] == "fail"]
+    assert [c["name"] for c in failed] == ["profile"] and not site.requests
+
+
+def test_doctor_checks_site_without_touching_session(profile: Profile, site: FakeSite) -> None:
+    logged_in()
+    before = len(site.requests)
+    code, data = run("doctor")
+    assert code == 0 and data["status"] == "ok"
+    checks = {c["name"]: c for c in data["checks"]}
+    assert checks["profile"]["status"] == "ok" and checks["site"]["status"] == "ok"
+    assert "entrada al sistema" in checks["site"]["detail"].lower()
+    ping = site.requests[before:]
+    assert [r.url.path.rsplit("/", 1)[-1] for r in ping] == ["InicioDNINIE.action"]
+    assert "cookie" not in ping[0].headers
+    assert "00000000" not in json.dumps(data)
+    code, data = run("status")
+    assert data["logged_in"] is True

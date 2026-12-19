@@ -1,0 +1,516 @@
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<!-- <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">-->
+
+ 
+
+
+<html xmlns="http://www.w3.org/1999/xhtml" lang="es-es" xml:lang="es-es">
+    <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+        <meta name="description" content="Página de la Dirección General de la Policía para la renovación del Documento Nacional de Identidad y el Pasaporte." />
+        <meta http-equiv="Cache-Control" content ="no-cache" />
+        <meta http-equiv="Pragma" content="no-cache" />
+        <meta http-equiv="expires" content="0" />
+        
+            
+        
+        
+        
+        
+        
+            <title>Filtrado de Cita para Renovación del DNI y del Pasaporte en</title>
+        
+        <!--[if IE 8 ]>
+            <link rel="stylesheet" href="css/comunes/cabecerai8.css" type="text/css" media="screen" />
+        <![endif]-->
+        <link href="css/filtro.css" rel="stylesheet" type="text/css" media="screen" />
+    </head>
+    <body>
+        <div class="PAGINA">
+            <div id="sombra" class="sombra"></div>
+            
+
+
+
+
+
+<script type="text/javascript" src="js/jquery.min.js"></script>
+<script type="text/javascript" src="js/cookies.js"></script>
+<script type="text/javascript" src="js/cookieFactory.js"></script>
+
+    
+
+<div class="alertaModal">
+    <div class="msg cookies oculto">
+        <p>Esta web utiliza cookies propias de sesión, las cuales permiten al usuario la navegación a través de este portal, manteniendo las opciones elegidas, por ejemplo, el idioma de navegación.</p>
+        <p> Se informa que los datos de carácter personal que se faciliten serán tratados de forma confidencial y se utilizarán exclusivamente con la finalidad de la gestión de la cita previa en red de unidadess de documentación. Puede obtener más información en el apartado "Cookies" de nuestro <a class="colorAviso" rel="external" href="./avisoLegal.jsp">aviso legal.</a></p>
+        <div> <span id="aceptaCookies" >Aceptar</span>  </div>
+
+    </div>
+</div>
+<div class="CABECERA">
+   
+    
+    
+    <h1 class="aural">Ministerio del Interior. Dirección General de la Policía. Solicitud de Renovación de Documento Nacional de Identidad y Pasaporte.</h1>
+    <div id="precabecera">
+        <div class="cnp"><img src="images/placa.png" alt="Placa" /> CUERPO NACIONAL DE POLICÍA</div>
+        <div class="enlaces_precabecera">
+            
+
+             
+            
+            
+            <a href="./index.jsp"  title="Inicio" >Inicio</a> |
+            <a href="doc/43CITAPREVIAnivelinternet.pdf"  title="Ayuda" >Ayuda</a> |
+      
+            <a href="mailto:sac@policia.es?subject=Consulta&nbsp;Cita&nbsp;Previa&nbsp;DNI"  title="Contactar" >Contactar</a> |
+            <a href="./avisoLegal.jsp"  title="Aviso legal"   >Aviso legal</a> |
+            <a href="./accesibilidad.jsp"  title="Accesibilidad"  >Accesibilidad</a> |
+            <a href="./mapaWeb.jsp"  title="Mapa Web"  >Mapa Web</a>
+        </div>
+    </div>          
+    <div id="cabecera"><img style="width:inherit" src='images/cabeceraweb.jpg' alt="Logotipo Ministerio del Interior. Cita previa  eDNI- pasaporte"/></div>     
+    <div style="margin-top:3px;" class="MENUPRINCIPAL">
+        <span style="float:left; margin-left: 3px;"><!--  botones cabecera-->
+            
+
+            
+            
+            
+            
+
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+                <a class="btn btn-mini btn-info" href="SeleccionOperacion.action" title="Selección de Trámite" >Selección de Trámite</a>
+                
+                <a class="btn btn-mini btn-info" href="Salir.action" title="SALIR" >SALIR</a>
+            
+            
+            
+            &nbsp;
+        </span>
+    </div>     
+    
+ 
+    <div class="NAVEGADOR">
+        <ul class="breadcrumb">
+            
+                <li><strong>Usted se encuentra en:&nbsp;&nbsp;</strong></li>
+            
+            
+            
+            
+            
+            
+
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+            
+                <li><a href="SeleccionOperacion.action" title="Selección de Operación" >Inicio</a><span class="divider">&nbsp;/&nbsp;</span></li>
+                <li><a href="Provincia.action" title="Selección de Provincia" >Provincia</a><span class="divider">&nbsp;/&nbsp;</span></li>
+                <li><a href="ObtenerOficinas.action" title="Selección de Unidad de Documentación." >Unidad de Documentación</a><span class="divider">&nbsp;/&nbsp;</span></li>
+                <li>Selección de Cita (Filtrado)</li>
+            
+
+            
+
+            
+           
+            
+        </ul>
+    </div>
+      
+
+</div>
+
+            <div class="CONTENIDO">
+                <a name="inicioContenido" ></a>
+                <div class="informacionGeneral">
+                    
+                    
+                    
+                        <h1>Filtrado de cita para DNI+Pasaporte <span class="notas">(A Coruña)</span></h1>
+                    
+                    <p><strong>Marque la/s localidad/es que desee para la búsqueda.</strong></p>
+                    <form class="formulario" action="FiltroCitaRapida_filtrar.action" method="post">
+                        <p>
+                            <label for="dia_filtro" title="Petición de cita a partir del Dia:">
+                                Petición de cita a partir del Dia:
+                                <select name="dia_filtro" id="dia_filtro" class="p2" title="Dia cita">
+    <option value="1">1</option>
+    <option value="2">2</option>
+    <option value="3">3</option>
+    <option value="4">4</option>
+    <option value="5">5</option>
+    <option value="6">6</option>
+    <option value="7">7</option>
+    <option value="8">8</option>
+    <option value="9">9</option>
+    <option value="10">10</option>
+    <option value="11">11</option>
+    <option value="12">12</option>
+    <option value="13">13</option>
+    <option value="14">14</option>
+    <option value="15">15</option>
+    <option value="16">16</option>
+    <option value="17">17</option>
+    <option value="18">18</option>
+    <option value="19">19</option>
+    <option value="20" selected="selected">20</option>
+    <option value="21">21</option>
+    <option value="22">22</option>
+    <option value="23">23</option>
+    <option value="24">24</option>
+    <option value="25">25</option>
+    <option value="26">26</option>
+    <option value="27">27</option>
+    <option value="28">28</option>
+    <option value="29">29</option>
+    <option value="30">30</option>
+    <option value="31">31</option>
+
+
+</select>
+
+
+                            </label>
+                            <label for="mes_filtro" title="y Mes:">
+                                &nbsp;y Mes:
+                                <select name="mes_filtro" id="mes_filtro" class="p2" title="Mes cita">
+    <option value="11" selected="selected">Diciembre</option>
+    <option value="0">Enero</option>
+    <option value="1">Febrero</option>
+
+
+</select>
+
+
+                            </label>
+                        </p>
+                        
+                        <div>
+                            <span title="Localidades:"></span>
+                            <p>Localidades:  * </p> 
+                            <div class="localidad"><span><input type="checkbox" name="localidades_filtro_selected" value="A CORUÑA"
+       id="localidades_filtro_selected-1"       checked="checked"        /> 
+<label for="localidades_filtro_selected-1" class="checkboxLabel">A CORUÑA</label> </span></div>
+<div class="localidad"><span><input type="checkbox" name="localidades_filtro_selected" value="CARBALLO"
+       id="localidades_filtro_selected-2"        /> 
+<label for="localidades_filtro_selected-2" class="checkboxLabel">CARBALLO</label> </span></div>
+<div class="localidad"><span><input type="checkbox" name="localidades_filtro_selected" value="FERROL"
+       id="localidades_filtro_selected-3"        /> 
+<label for="localidades_filtro_selected-3" class="checkboxLabel">FERROL</label> </span></div>
+<div class="localidad"><span><input type="checkbox" name="localidades_filtro_selected" value="RIBEIRA"
+       id="localidades_filtro_selected-4"        /> 
+<label for="localidades_filtro_selected-4" class="checkboxLabel">RIBEIRA</label> </span></div>
+<div class="localidad"><span><input type="checkbox" name="localidades_filtro_selected" value="SANTIAGO DE COMPOSTELA"
+       id="localidades_filtro_selected-5"       checked="checked"        /> 
+<label for="localidades_filtro_selected-5" class="checkboxLabel">SANTIAGO DE COMPOSTELA</label> </span></div>
+<input type="hidden" id="__multiselect_localidades_filtro_selected" name="__multiselect_localidades_filtro_selected"
+       value=""        />
+                            
+                            <div class="localidad">&nbsp;</div><div class="localidad">&nbsp;</div><div class="localidad">&nbsp;</div>
+                            
+                                <div class="localidad">&nbsp;</div><div class="localidad">&nbsp;</div>
+                            
+                            
+                        
+                        </div>
+                        <p>
+                            <span title="Días:">
+                                Días:  *
+                                <input type="checkbox" name="diasSemana_filtro_selected" value="1"       id="diasSemana_filtro_selected-1"       checked="checked"        />
+<label        for="diasSemana_filtro_selected-1"        class="checkboxLabel">Lunes</label>
+<input type="checkbox" name="diasSemana_filtro_selected" value="2"       id="diasSemana_filtro_selected-2"       checked="checked"        />
+<label        for="diasSemana_filtro_selected-2"        class="checkboxLabel">Martes</label>
+<input type="checkbox" name="diasSemana_filtro_selected" value="3"       id="diasSemana_filtro_selected-3"       checked="checked"        />
+<label        for="diasSemana_filtro_selected-3"        class="checkboxLabel">Miércoles</label>
+<input type="checkbox" name="diasSemana_filtro_selected" value="4"       id="diasSemana_filtro_selected-4"       checked="checked"        />
+<label        for="diasSemana_filtro_selected-4"        class="checkboxLabel">Jueves</label>
+<input type="checkbox" name="diasSemana_filtro_selected" value="5"       id="diasSemana_filtro_selected-5"       checked="checked"        />
+<label        for="diasSemana_filtro_selected-5"        class="checkboxLabel">Viernes</label>
+<input type="checkbox" name="diasSemana_filtro_selected" value="6"       id="diasSemana_filtro_selected-6"       checked="checked"        />
+<label        for="diasSemana_filtro_selected-6"        class="checkboxLabel">Sábado</label>
+<input type="hidden" id="__multiselect_diasSemana_filtro_selected" name="__multiselect_diasSemana_filtro_selected"
+       value="" />
+                            </span>
+                        </p>
+                        <p>
+                            <span title="Horas:">
+                                Horas:  *
+                                <input type="checkbox" name="horas_filtro_selected" value="08,09"       id="horas_filtro_selected-1"       checked="checked"        />
+<label        for="horas_filtro_selected-1"        class="checkboxLabel">08-09</label>
+<input type="checkbox" name="horas_filtro_selected" value="10,11"       id="horas_filtro_selected-2"       checked="checked"        />
+<label        for="horas_filtro_selected-2"        class="checkboxLabel">10-11</label>
+<input type="checkbox" name="horas_filtro_selected" value="12,13"       id="horas_filtro_selected-3"       checked="checked"        />
+<label        for="horas_filtro_selected-3"        class="checkboxLabel">12-13</label>
+<input type="checkbox" name="horas_filtro_selected" value="14,15"       id="horas_filtro_selected-4"       checked="checked"        />
+<label        for="horas_filtro_selected-4"        class="checkboxLabel">14-15</label>
+<input type="checkbox" name="horas_filtro_selected" value="16,17"       id="horas_filtro_selected-5"       checked="checked"        />
+<label        for="horas_filtro_selected-5"        class="checkboxLabel">16-17</label>
+<input type="checkbox" name="horas_filtro_selected" value="18,19"       id="horas_filtro_selected-6"       checked="checked"        />
+<label        for="horas_filtro_selected-6"        class="checkboxLabel">18-19</label>
+<input type="checkbox" name="horas_filtro_selected" value="20"       id="horas_filtro_selected-7"       checked="checked"        />
+<label        for="horas_filtro_selected-7"        class="checkboxLabel">20-21</label>
+<input type="hidden" id="__multiselect_horas_filtro_selected" name="__multiselect_horas_filtro_selected"
+       value="" />
+                            </span>
+                        </p>
+                        <p class="alineaCentrado"><input class="boton" type="submit" value="Filtrar" /></p>
+                        <div><strong></strong></div>
+                    </form>
+                    <div class="resultados">
+                        
+                            
+                                
+                                <h2>Citas disponibles</h2>
+                                
+                            
+                            
+                            
+                        
+
+                        <fieldset class="resultadoCitasEncontradas">
+                            <table class="resultadosCitaRapida"><tr> <td> </td></tr>
+                                
+                                    <thead>
+                                        <th style="text-align:left;">Fecha y Unidad de Documentación</th>
+                                        <th>Horarios disponibles</th>
+                                    </thead>
+                                
+                                
+                                    
+                                    
+
+                                        <tr>
+                                            <td class="resultadosRapidaTabla"><strong>21/12/2026 <span title="AVENIDA PORTO DA CORUÑA, 7">(A CORUÑA)</span></strong></td>
+                                            <td class="resultadosRapidaHoraTabla">
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=14:12&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 14:12" >
+                                                        14:12</a>
+                                                        
+                                                        &nbsp;
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=16:42&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 16:42" >
+                                                        16:42</a>
+                                                        
+                                                        &nbsp;
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=16:54&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 16:54" >
+                                                        16:54</a>
+                                                        
+                                                        &nbsp;
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=17:06&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 17:06" >
+                                                        17:06</a>
+                                                        
+                                                        &nbsp;
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=17:18&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 17:18" >
+                                                        17:18</a>
+                                                        
+                                                        &nbsp;
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=17:30&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 17:30" >
+                                                        17:30</a>
+                                                        
+                                                        
+                                                
+                                            </td>
+                                        </tr>
+                                        <!--                        <div class="resultadosRapida">
+                                                                    <strong>21/12/2026 <span title="AVENIDA PORTO DA CORUÑA, 7">(A CORUÑA)</span></strong>
+                                                                </div>
+                                                                <div class="resultadosRapidaHora">
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=14:12&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 14:12" >
+                                            14:12</a>
+                                            
+                                            
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=16:42&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 16:42" >
+                                            16:42</a>
+                                            
+                                            
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=16:54&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 16:54" >
+                                            16:54</a>
+                                            
+                                            
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=17:06&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 17:06" >
+                                            17:06</a>
+                                            
+                                            
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=17:18&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 17:18" >
+                                            17:18</a>
+                                            
+                                            
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=21/12/2026&amp;Hora=17:30&amp;equipo=15381A6D1&amp;nombre=A CORUÑA&amp;citaRapida=true" title="21/12/2026 A CORUÑA 17:30" >
+                                            17:30</a>
+                                            
+                                            
+                                        
+                                </div>-->
+                                    
+                                
+                                    
+                                    
+
+                                        <tr>
+                                            <td class="resultadosRapidaTabla"><strong>03/02/2027 <span title="RUA FELICIANO BARRERA FERNANDEZ, 9C">(SANTIAGO DE COMPOSTELA)</span></strong></td>
+                                            <td class="resultadosRapidaHoraTabla">
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=11:48&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 11:48" >
+                                                        11:48</a>
+                                                        
+                                                        &nbsp;
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=12:00&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 12:00" >
+                                                        12:00</a>
+                                                        
+                                                        &nbsp;
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=12:12&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 12:12" >
+                                                        12:12</a>
+                                                        
+                                                        &nbsp;
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=12:24&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 12:24" >
+                                                        12:24</a>
+                                                        
+                                                        &nbsp;
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=12:36&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 12:36" >
+                                                        12:36</a>
+                                                        
+                                                        &nbsp;
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=12:48&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 12:48" >
+                                                        12:48</a>
+                                                        
+                                                        
+                                                
+                                            </td>
+                                        </tr>
+                                        <!--                        <div class="resultadosRapida">
+                                                                    <strong>03/02/2027 <span title="RUA FELICIANO BARRERA FERNANDEZ, 9C">(SANTIAGO DE COMPOSTELA)</span></strong>
+                                                                </div>
+                                                                <div class="resultadosRapidaHora">
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=11:48&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 11:48" >
+                                            11:48</a>
+                                            
+                                            
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=12:00&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 12:00" >
+                                            12:00</a>
+                                            
+                                            
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=12:12&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 12:12" >
+                                            12:12</a>
+                                            
+                                            
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=12:24&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 12:24" >
+                                            12:24</a>
+                                            
+                                            
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=12:36&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 12:36" >
+                                            12:36</a>
+                                            
+                                            
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=03/02/2027&amp;Hora=12:48&amp;equipo=15771L6D1&amp;nombre=SANTIAGO DE COMPOSTELA&amp;citaRapida=true" title="03/02/2027 SANTIAGO DE COMPOSTELA 12:48" >
+                                            12:48</a>
+                                            
+                                            
+                                        
+                                </div>-->
+                                    
+                                
+                                    
+                                    
+
+                                        <tr>
+                                            <td class="resultadosRapidaTabla"><strong>28/12/2026 <span title="CALLE MÉDICO DEVESA NUÑEZ, 4">(A CORUÑA-LONZAS)</span></strong></td>
+                                            <td class="resultadosRapidaHoraTabla">
+                                                
+                                                    <a href="ConfigurarCita_solicitar.action?Dia=28/12/2026&amp;Hora=13:24&amp;equipo=15381E6D1&amp;nombre=A CORUÑA-LONZAS&amp;citaRapida=true" title="28/12/2026 A CORUÑA-LONZAS 13:24" >
+                                                        13:24</a>
+                                                        
+                                                        
+                                                
+                                            </td>
+                                        </tr>
+                                        <!--                        <div class="resultadosRapida">
+                                                                    <strong>28/12/2026 <span title="CALLE MÉDICO DEVESA NUÑEZ, 4">(A CORUÑA-LONZAS)</span></strong>
+                                                                </div>
+                                                                <div class="resultadosRapidaHora">
+                                        
+                                            <a href="ConfigurarCita_solicitar.action?Dia=28/12/2026&amp;Hora=13:24&amp;equipo=15381E6D1&amp;nombre=A CORUÑA-LONZAS&amp;citaRapida=true" title="28/12/2026 A CORUÑA-LONZAS 13:24" >
+                                            13:24</a>
+                                            
+                                            
+                                        
+                                </div>-->
+                                    
+                                
+                            </table>
+                        </fieldset>
+                    </div>
+                </div>
+            </div>
+            <div class="BARRAPIE">
+                MINISTERIO DEL INTERIOR. Dirección General de la Policía. <br />Cuerpo Nacional de Policía.
+            </div>
+        </div>
+    </body>
+</html>

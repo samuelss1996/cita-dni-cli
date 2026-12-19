@@ -1,0 +1,2 @@
+# Capturas literales de la web: no normalizar espacios
+tests/fixtures/*.html -whitespace

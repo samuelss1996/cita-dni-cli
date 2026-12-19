@@ -1,0 +1,65 @@
+[project]
+name = "cita-dni"
+version = "0.1.0"
+description = "CLI para pedir cita previa de renovación de DNI o pasaporte (citapreviadnie.es), pensada también para agentes de IA."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+keywords = ["dni", "pasaporte", "cita previa", "spain", "cli", "ai-agents"]
+classifiers = [
+    "Environment :: Console",
+    "Natural Language :: Spanish",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "beautifulsoup4>=4.13",
+    "httpx>=0.28",
+    "pillow>=10",
+    "rich>=13",
+    "typer>=0.29",
+]
+
+[project.urls]
+Repository = "https://github.com/samuelss1996/cita-dni-cli"
+Issues = "https://github.com/samuelss1996/cita-dni-cli/issues"
+
+[project.scripts]
+cita-dni = "cita_dni.cli:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["cita_dni"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["PIL", "PIL.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not live'"
+markers = ["live: usa la web real (solo lectura); se ejecutan a mano con -m live"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["cita_dni", "conftest"]

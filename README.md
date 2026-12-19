@@ -1,0 +1,132 @@
+# cita-dni-cli
+
+CLI para consultar huecos y pedir, ver o anular la cita previa de renovación del DNI o el
+pasaporte en la web oficial de la Policía Nacional
+([citapreviadnie.es](https://www.citapreviadnie.es)). Sigue las convenciones de los CLIs de
+servicios españoles pensados para agentes (como
+[renfe-cli](https://github.com/luisgonzaleznf/renfe-cli) o
+[vodafone-cli](https://github.com/luisgonzaleznf/vodafone-cli)): JSON por defecto, errores en
+stderr, códigos de salida estables y una skill para agentes de IA.
+
+- **El captcha lo resuelve siempre una persona.** La CLI lo descarga y lo muestra; no lo intenta
+  leer.
+- **Reservar y anular piden confirmación explícita** (`--yes` o pregunta interactiva), y hay
+  `--dry-run`.
+- **Va despacio y sin trucos:** una petición cada 1,5 s como mínimo, nada en paralelo y un
+  User-Agent honesto.
+- **Nunca paga la tasa.**
+
+Proyecto independiente, sin relación con la Policía Nacional ni con el Ministerio del Interior.
+
+## Instalación
+
+Necesita Linux o macOS y [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv tool install git+https://github.com/samuelss1996/cita-dni-cli@v0.1.0
+cita-dni doctor --offline     # comprueba instalación y perfil
+```
+
+Para la última versión de `main`, quita `@v0.1.0`. Para actualizar:
+`uv tool upgrade cita-dni`. Desde una copia del repositorio: `uv tool install --editable .`.
+
+## Uso
+
+La salida es JSON por defecto. Para usarla a mano, pide tablas y preguntas en la terminal con
+`--format pretty` o, una vez para siempre:
+
+```bash
+export CITA_DNI_FORMAT=pretty
+```
+
+```bash
+# 1. Una vez: datos del documento (se guardan en ~/.config/cita-dni/profile.toml, permisos 600).
+#    Sin opciones los pregunta, así no quedan en el historial de la shell.
+cita-dni profile set
+
+# 2. Iniciar sesión: dibuja el captcha en la terminal y te lo pregunta
+cita-dni login
+
+# 3. Buscar
+cita-dni quick --province "A Coruña"                       # primeros huecos de la provincia
+cita-dni offices --province 15
+cita-dni slots --office 15771L6D1 --days 3                 # día a día en una oficina
+
+# 4. Reservar: enseña el resumen de la web y pregunta antes de confirmar
+cita-dni book --office 15771L6D1 --date 2027-02-03 --time 12:48
+
+# 5. Gestionar
+cita-dni appointments
+cita-dni cancel --number D123456
+cita-dni logout
+```
+
+`--tramite dni|pasaporte|ambos` elige la agenda. La sesión de la web caduca tras 10 minutos sin
+actividad. Si algo no funciona, `cita-dni doctor` revisa instalación, perfil, sesión y que la
+web responda (una sola petición), sin mostrar datos personales.
+
+## Usarla desde un agente de IA
+
+La CLI está pensada para que un agente (Claude Code, Codex...) la use en nombre de una persona,
+sin que el agente vea más datos de los necesarios:
+
+- **stdout** lleva siempre un único documento JSON con `status`; **stderr**, los errores, como
+  `{"error": {"type", "message", "exit_code", "hint"}}`.
+- **Los pasos que necesitan a la persona no se quedan esperando:**
+  - `login` devuelve `captcha_required` con la ruta de la imagen. El agente se la enseña a la
+    persona y ejecuta `login --captcha <texto>` con lo que ella lea. El agente no debe
+    intentar resolverlo.
+  - `book` y `cancel` sin `--yes` devuelven `confirmation_required` con el resumen. El agente
+    los repite con `--yes` solo si la persona lo confirma.
+- **El perfil lo crea la persona** con `cita-dni profile set` en su terminal; el agente solo ve
+  los datos enmascarados.
+
+La skill está en [skills/cita-dni/SKILL.md](skills/cita-dni/SKILL.md), con la referencia
+completa en [skills/cita-dni/references/commands.md](skills/cita-dni/references/commands.md).
+Para Claude Code:
+
+```bash
+git clone https://github.com/samuelss1996/cita-dni-cli ~/src/cita-dni-cli
+ln -s ~/src/cita-dni-cli/skills/cita-dni ~/.claude/skills/cita-dni
+```
+
+### Códigos de salida
+
+| Código | Significado |
+| --- | --- |
+| 0 | Correcto |
+| 1 | Error interno |
+| 2 | Uso incorrecto (argumentos) |
+| 3 | Sin sesión o caducada: repetir `login` |
+| 4 | Hace falta la persona: `captcha_required` o `confirmation_required` |
+| 5 | Web no disponible, bloqueo temporal u otro `cita-dni` en curso: no reintentar en bucle |
+| 6 | Reserva incierta: comprobar con `appointments`, sin repetir `--yes` |
+| 7 | La web ha cambiado: la CLI necesita actualizarse |
+| 8 | La web rechazó la operación (hueco ocupado, cita ya existente...) |
+| 9 | Falta el perfil o no es válido |
+| 130 | Cancelado por la persona (Ctrl-C) |
+
+## Estado
+
+Funciona contra la web real: login, búsqueda, reserva, consulta y anulación verificadas el
+2026-12-20. El acceso con NIE está implementado según el formulario de la web, pero no se ha
+probado con un NIE real. No hay modificación de cita (se anula y se vuelve a reservar), citas
+múltiples ni vigilancia de huecos. Los cambios están en [CHANGELOG.md](CHANGELOG.md).
+
+Si la web cambia, la CLI termina con el código 7 (`site_changed`) en vez de dar resultados
+vacíos. `--dump-dir DIR` guarda las páginas recibidas para depurar; contienen datos personales,
+así que no las adjuntes tal cual en una incidencia.
+
+## Desarrollo
+
+```bash
+uv sync && uv run pytest && uv run ruff check . && uv run mypy
+```
+
+Las reglas para contribuir (también para agentes de IA) están en [AGENTS.md](AGENTS.md), la
+estructura del código en [docs/architecture.md](docs/architecture.md) y el proceso de versiones
+en [RELEASING.md](RELEASING.md).
+
+## Licencia
+
+[MIT](LICENSE).

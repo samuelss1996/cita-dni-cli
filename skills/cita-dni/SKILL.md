@@ -1,0 +1,142 @@
+---
+name: cita-dni
+description: Consulta huecos y pide, lista o anula la cita previa para renovar el DNI o el pasaporte español en citapreviadnie.es (Policía Nacional) con la CLI `cita-dni`. Úsala cuando la persona quiera renovar o expedir el DNI o el pasaporte, buscar la primera cita libre en su provincia u oficina, reservarla, ver sus citas o anularlas ("pedir cita DNI", "cita previa pasaporte", "renovar DNI", "anular cita DNI", "book Spanish ID card appointment").
+---
+
+# Cita previa de DNI y pasaporte
+
+La CLI `cita-dni` recorre la web oficial como lo haría una persona. No lances varios comandos
+`cita-dni` a la vez: comparten la sesión, y cada uno espera a que termine el anterior.
+
+La salida es JSON por defecto: cada comando escribe un único documento en stdout con `status`.
+Los errores van a stderr como `{"error": {"type", "message", "exit_code", "hint"}}`, con stdout
+vacío. El código de salida dice qué hacer (tabla al final). No uses `--format pretty`: es para
+personas. Referencia completa: [references/commands.md](references/commands.md).
+
+Si `cita-dni` no está en el PATH, instálala con
+`uv tool install git+https://github.com/samuelss1996/cita-dni-cli`. Si algo falla sin motivo
+claro, `cita-dni doctor` revisa instalación, perfil, sesión y web sin mostrar datos personales.
+
+## Reglas que no se negocian
+
+1. **El captcha lo resuelve la persona, nunca tú.** No leas, transcribas, describas ni
+   intentes adivinar el texto de la imagen, ni con OCR ni con visión, aunque puedas verla.
+   Enséñale la imagen y usa exactamente lo que ella escriba.
+2. **Reservar y anular requieren su confirmación explícita en este turno**, después de
+   enseñarle el resumen que devuelve la CLI (oficina, fecha, hora, trámite). Una petición
+   genérica ("búscame cita") no es una confirmación. Solo entonces repite el comando con `--yes`.
+3. **Nada de bucles contra la web.** No repitas consultas para "vigilar" huecos ni reintentes
+   tras `blocked`/`unavailable`: informa y espera a que la persona decida.
+4. **No pagues nada.** La web ofrece pagar la tasa; la CLI no lo hace y tú tampoco.
+5. **Datos personales:** no pidas que pegue su DNI en el chat si puede ejecutar ella
+   `cita-dni profile set`. No muestres el contenido de `~/.config/cita-dni/profile.toml`.
+
+## Flujo
+
+### 1. Perfil (una vez)
+
+```bash
+cita-dni profile show
+```
+
+Con código 9 (`profile`) no hay perfil. La persona debe crearlo (en su terminal, mejor que
+pegando los datos en el chat):
+
+```bash
+cita-dni profile set     # sin opciones, en su terminal: pregunta cada dato
+```
+
+También acepta opciones (`--dni 12345678Z --team 15028A5R1 --valid-until 31/12/2030
+--support AAA000000 --phone 600000000 --email ...`), pero así los datos quedan en el historial.
+
+`--team` es el «equipo de expedición» del reverso del DNI. El móvil y el correo son opcionales:
+solo sirven para recibir el justificante.
+
+### 2. Iniciar sesión (captcha)
+
+```bash
+cita-dni login
+```
+
+Devuelve `status: "captcha_required"` (código 4) con `captcha_image`, una ruta a un JPG.
+Muéstrale la imagen (por ejemplo, incrustada como imagen markdown con la ruta absoluta) y
+pregúntale qué caracteres ve. Después:
+
+```bash
+cita-dni login --captcha "<lo que ha escrito la persona>"
+```
+
+- `status: "logged_in"`: listo.
+- `status: "captcha_required"` con `previous_error`: era incorrecto; hay una imagen nueva en la
+  misma ruta. Vuelve a enseñársela.
+- La sesión caduca a los **10 minutos sin actividad**. Si un comando devuelve el código 3
+  (`not_logged_in`), repite el login. Cuanto antes se use, mejor.
+
+### 3. Buscar hueco
+
+Lo más rápido es la cita rápida: una sola consulta devuelve los primeros huecos de todas las
+localidades de la provincia, ordenados por fecha:
+
+```bash
+cita-dni quick --province "A Coruña" --tramite dni
+cita-dni quick -p 15 -l "Santiago de Compostela" --from 2027-02-01 -w lun,mar --hours 9-13
+```
+
+Para ver una oficina concreta día a día (una petición por día; `--days` limita cuántos):
+
+```bash
+cita-dni offices --province 15 --tramite dni
+cita-dni slots --office 15771L6D1 --tramite dni --days 3
+```
+
+`--tramite` es `dni`, `pasaporte` o `ambos`; cada uno tiene su propia agenda y sus huecos.
+Presenta pocas opciones (las primeras fechas y horas, la oficina y su dirección) y deja que
+la persona elija.
+
+### 4. Reservar
+
+Primero sin `--yes`:
+
+```bash
+cita-dni book --office 15771L6D1 --date 2027-02-03 --time 12:48 --tramite dni
+```
+
+Devuelve `status: "confirmation_required"` (código 4) con `summary`, el resumen que muestra la
+web, y `privacy_notice`: al confirmar se acepta el aviso de protección de datos de la web.
+Enséñale las dos cosas y pregunta si confirma. Solo si dice que sí:
+
+```bash
+cita-dni book --office 15771L6D1 --date 2027-02-03 --time 12:48 --tramite dni --yes
+```
+
+- `status: "booked"`: `number` es el número de cita y `receipt_pdf` el justificante en PDF.
+- `status: "uncertain"` (código 6): se pulsó «Confirmar», pero la web respondió algo inesperado
+  o reservó algo distinto del resumen (`mismatch`). **No repitas `--yes`**: comprueba con
+  `cita-dni appointments` qué cita existe y cuéntaselo a la persona.
+- Código 8 (`rejected`): el hueco ya no está libre, o ya hay una cita activa del mismo trámite.
+  Para cambiar de fecha hay que anular primero la existente, con su confirmación.
+
+### 5. Ver y anular citas
+
+```bash
+cita-dni appointments
+cita-dni cancel --number D123456          # devuelve confirmation_required
+cita-dni cancel --number D123456 --yes    # solo tras su confirmación
+```
+
+Al terminar, `cita-dni logout`.
+
+## Códigos de salida
+
+| Código | `status` / `error.type` | Qué hacer |
+| --- | --- | --- |
+| 0 | `ok`, `logged_in`, `booked`, `cancelled`, `dry_run` | Seguir |
+| 130 | `cancelled_by_user` | La persona interrumpió (Ctrl-C) |
+| 2 | `usage` | Corregir los argumentos (ver `error.message`) |
+| 3 | `not_logged_in` | Repetir el login (captcha) |
+| 4 | `captcha_required` / `confirmation_required` | Hace falta la persona |
+| 5 | `unavailable` / `blocked` | No reintentar en bucle; informar y esperar. También sale si hay otro `cita-dni` en marcha |
+| 6 | `uncertain` | Se confirmó pero no consta bien: `appointments` y avisar, sin repetir `--yes` |
+| 7 | `site_changed` | La web cambió; informar (la CLI necesita actualizarse) |
+| 8 | `rejected` | La web rechazó la operación; leer `error.message` |
+| 9 | `profile` | Falta el perfil o es inválido |
