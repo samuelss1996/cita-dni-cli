@@ -55,7 +55,7 @@ def _installation() -> list[Check]:
                 "path",
                 "warn",
                 "`cita-dni` no está en el PATH (¿se está ejecutando con `uv run`?).",
-                hint="uv tool install cita-dni",
+                hint="uv tool install git+https://github.com/samuelss1996/cita-dni-cli",
             )
         )
     return checks

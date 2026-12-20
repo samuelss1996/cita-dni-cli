@@ -1,5 +1,9 @@
 # Cambios
 
+## Sin publicar
+
+- La instalación vuelve a ser desde GitHub: `cita-dni` aún no está en PyPI.
+
 ## 0.2.0 — 2026-12-20
 
 ### Novedades

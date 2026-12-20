@@ -23,13 +23,12 @@ Proyecto independiente, sin relación con la Policía Nacional ni con el Ministe
 Necesita Linux o macOS y [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv tool install cita-dni      # desde PyPI (o: pipx install cita-dni)
+uv tool install git+https://github.com/samuelss1996/cita-dni-cli@v0.2.0
 cita-dni doctor --offline     # comprueba instalación y perfil
 ```
 
-Para actualizar: `uv tool upgrade cita-dni`. La última versión de `main`:
-`uv tool install git+https://github.com/samuelss1996/cita-dni-cli`. Desde una copia del
-repositorio: `uv tool install --editable .`.
+Para la última versión de `main`, quita `@v0.2.0`. Para actualizar:
+`uv tool upgrade cita-dni`. Desde una copia del repositorio: `uv tool install --editable .`.
 
 ## Uso
 

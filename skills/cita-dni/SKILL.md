@@ -18,7 +18,7 @@ Con código 4 distingue el `status`: `captcha_required` pide la transcripción d
 durante todos los pasos y ejecuta los comandos devueltos por la CLI respetando su alcance.
 
 Si `cita-dni` no está en el PATH, instálala con
-`uv tool install cita-dni` (o `pipx install cita-dni`). Si algo falla sin motivo
+`uv tool install git+https://github.com/samuelss1996/cita-dni-cli`. Si algo falla sin motivo
 claro, `cita-dni doctor` revisa instalación, perfil, sesión y web sin mostrar datos personales.
 
 Para asegurar JSON aunque la terminal de la persona use `pretty`, indica
