@@ -11,7 +11,7 @@ src/cita_dni/
   ics.py             Archivo de calendario (.ics) de una cita, en UTC con la hora de la oficina
   config.py          Rutas, perfiles con nombre (TOML 600) y validación del documento
   session.py         Estado por perfil (cookies, sesión viva); bloqueo y pausa comunes
-  captcha.py         Dibujo del captcha en la terminal y apertura con el visor del sistema
+  captcha.py         Dibujo del captcha (Kitty, iTerm2, sixel o bloques) y visor del sistema
   errors.py          Errores tipados con código JSON y código de salida
   provinces*.py      Tabla estática de provincias y búsqueda por código o nombre
 skills/cita-dni/     Skill para agentes (SKILL.md y referencia de comandos)

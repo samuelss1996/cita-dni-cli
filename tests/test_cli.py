@@ -478,7 +478,7 @@ def test_captcha_drawing_keeps_one_terminal_line_per_row(monkeypatch: pytest.Mon
     assert all(len(line.split("\x1b[38;2;")) - 1 <= 78 for line in drawing.splitlines())
 
 
-def test_captcha_width_option_draws_a_smaller_captcha(
+def test_captcha_display_option_sends_the_real_image(
     profile: Profile, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import io
@@ -490,8 +490,8 @@ def test_captcha_width_option_draws_a_smaller_captcha(
     monkeypatch.setattr(cli, "err", console)
     monkeypatch.setattr(cli.Options, "interactive", property(lambda self: False))
 
-    result = runner.invoke(cli.app, ["--format", "pretty", "login", "--captcha-width", "50"])
+    result = runner.invoke(cli.app, ["--format", "pretty", "login", "--captcha-display", "kitty"])
 
     assert result.exit_code == ExitCode.NEEDS_HUMAN
-    rows = [line for line in buffer.getvalue().splitlines() if "\x1b[38;2;" in line]
-    assert rows and all(line.count("\x1b[38;2;") == 48 for line in rows)
+    assert "\x1b_Ga=T,f=100,q=2" in buffer.getvalue()
+    assert "▀" not in buffer.getvalue()

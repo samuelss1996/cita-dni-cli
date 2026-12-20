@@ -2,8 +2,10 @@
 
 ## Sin publicar
 
-- El captcha se dibuja bien en la terminal (antes salía partido en cientos de líneas), a 90
-  columnas por defecto; `login --captcha-width N` (o `CITA_DNI_CAPTCHA_WIDTH`) lo cambia.
+- El captcha se ve con sus píxeles reales en las terminales que muestran imágenes (protocolos
+  de Kitty e iTerm2, y sixel), también por SSH; en las demás se dibuja con bloques a tamaño
+  completo, ya sin partirse en cientos de líneas. `login --captcha-display` (o
+  `CITA_DNI_CAPTCHA_DISPLAY`) fuerza un modo.
 - Skill: aclarada la distinción entre captcha pendiente y confirmación de una operación,
   manteniendo el perfil en los distintos pasos.
 - Perfiles para varias personas: `--profile NOMBRE` (o `-P`, `CITA_DNI_PROFILE`), con su propio
