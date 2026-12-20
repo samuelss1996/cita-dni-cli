@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
 from . import __version__
-from .config import load_profile, profile_path, state_dir
+from .config import DEFAULT_PROFILE, list_profiles, load_profile, profile_path, state_dir
 from .errors import CitaError, ExitCode
 from .session import SessionStore
 from .site import SiteClient
@@ -54,25 +54,29 @@ def _installation() -> list[Check]:
     return checks
 
 
-def _profile() -> list[Check]:
-    path = profile_path()
+def _profile(name: str) -> list[Check]:
+    path = profile_path(name)
+    others = [p for p in list_profiles() if p != name]
     try:
-        profile = load_profile()
+        profile = load_profile(path)
     except CitaError as exc:
         return [
             Check(
                 "profile",
                 "fail",
                 exc.message,
-                hint=exc.hint or "Crea el perfil con `cita-dni profile set`.",
+                hint="Crea el perfil con `cita-dni profile set`"
+                + (f"; otros perfiles: {', '.join(others)}." if others else "."),
                 exit_code=exc.exit_code,
             )
         ]
     fields = (("móvil", profile.phone), ("correo", profile.email))
     contact = [name for name, value in fields if value]
-    detail = f"{profile.doc_type.upper()} completo en {path}" + (
+    detail = f"Perfil {name}: {profile.doc_type.upper()} completo en {path}" + (
         f"; contacto: {', '.join(contact)}" if contact else "; sin móvil ni correo"
     )
+    if others:
+        detail += f". Otros perfiles: {', '.join(others)}"
     checks = [Check("profile", "ok", detail)]
     if path.stat().st_mode & 0o077:
         checks.append(
@@ -87,8 +91,8 @@ def _profile() -> list[Check]:
 
 
 def _lock_free(store: SessionStore) -> bool:
-    store.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-    fd = os.open(store.directory / "lock", os.O_RDWR | os.O_CREAT, 0o600)
+    store.shared_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd = os.open(store.shared_dir / "lock", os.O_RDWR | os.O_CREAT, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -151,10 +155,13 @@ def _site(make_client: Callable[[SessionStore], SiteClient], store: SessionStore
 
 
 def run_checks(
-    make_client: Callable[[SessionStore], SiteClient], *, offline: bool = False
+    make_client: Callable[[SessionStore], SiteClient],
+    *,
+    offline: bool = False,
+    profile: str = DEFAULT_PROFILE,
 ) -> list[Check]:
-    store = SessionStore()
-    checks = [*_installation(), *_profile()]
+    store = SessionStore(profile=profile)
+    checks = [*_installation(), *_profile(profile)]
     state_checks, lock_free = _state(store)
     checks += state_checks
     if offline:

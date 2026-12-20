@@ -1,11 +1,12 @@
 # Referencia de `cita-dni`
 
-Opciones globales (antes del comando):
+Opciones globales (delante o detrás del comando):
 
 | Opción | Uso |
 | --- | --- |
 | `--format json\|pretty` (`-f`, o `CITA_DNI_FORMAT`) | `json` (por defecto): un documento en stdout con `ok` (código 0) y `status`. `pretty`: tablas y preguntas para personas |
 | `--json` | Alias de `--format json`, por compatibilidad |
+| `--profile NOMBRE` (`-P`, o `CITA_DNI_PROFILE`) | Persona para la que se actúa: su perfil y su sesión. Por defecto `default`. Minúsculas, cifras, `-` y `_` |
 | `--min-interval S` | Pausa mínima entre peticiones (por defecto 1,5 s; mínimo 1 s) |
 | `--dump-dir DIR` | Guarda las páginas recibidas para depurar. Contienen datos personales |
 | `--version` | Versión |
@@ -13,9 +14,12 @@ Opciones globales (antes del comando):
 Las fechas se aceptan como `AAAA-MM-DD` o `dd/mm/aaaa`, y la salida JSON las da en ISO.
 `--tramite` admite `dni`, `pasaporte` o `ambos` (por defecto `dni`).
 
-Rutas: el perfil está en `~/.config/cita-dni/profile.toml` y el estado (cookies, captcha,
-justificantes) en `~/.local/state/cita-dni/`. Se pueden cambiar con `CITA_DNI_CONFIG_DIR` y
-`CITA_DNI_STATE_DIR`.
+Las respuestas en stdout incluyen `ok`, `profile_name` (el perfil usado) y `status`.
+
+Rutas: el perfil por defecto está en `~/.config/cita-dni/profile.toml` y los demás en
+`~/.config/cita-dni/profiles/<nombre>.toml`. El estado (cookies, captcha, justificantes) está en
+`~/.local/state/cita-dni/`, y el de cada perfil con nombre en `profiles/<nombre>/` dentro de
+esa carpeta. Se pueden cambiar con `CITA_DNI_CONFIG_DIR` y `CITA_DNI_STATE_DIR`.
 
 ## Errores
 
@@ -49,7 +53,7 @@ primer fallo (9 sin perfil, 5 web caída, 7 web cambiada).
 Cada `check` tiene `name`, `status` (`ok`, `warn` o `fail`), `detail`, y `hint` y `exit_code`
 cuando hay algo que corregir.
 
-## `profile set` / `profile show`
+## `profile set` / `profile show` / `profile list` / `profile remove NOMBRE`
 
 `profile set` valida la letra del DNI y los formatos, y solo cambia los campos indicados. Sin
 opciones, en una terminal, pregunta los datos para que no queden en el historial de la shell.
@@ -61,6 +65,13 @@ Opciones: `--dni` o `--nie`, `--team` (equipo de expedición, solo DNI), `--vali
 {"ok": true, "status": "ok", "path": "...",
  "profile": {"type": "dni", "document": "*****678Z", "valid_until": "**/**/2030", "...": "..."}}
 ```
+
+Con `--profile NOMBRE`, `set` y `show` trabajan sobre ese perfil. `profile list` devuelve
+`{"profiles": [{"name": "hijo", "type": "dni", "document": "*****321X", "logged_in": false,
+"path": "..."}]}`. `profile remove NOMBRE` borra el perfil y su estado local (sesión, captcha y
+justificantes); sin `--yes` devuelve `confirmation_required`. No anula sus citas en la web.
+
+Un perfil que no existe da el código 9, con un `hint` que nombra el perfil.
 
 El acceso con NIE está implementado según el formulario de la web, pero no se ha probado
 con un NIE real.
@@ -180,12 +191,15 @@ Abre la pantalla de anulación de esa cita y comprueba el número. Según las op
 ## Concurrencia
 
 La web reserva o anula «lo último que se abrió» en la sesión, así que cada comando toma un
-bloqueo exclusivo sobre el directorio de estado. Un segundo `cita-dni` espera hasta 30 s y
+bloqueo exclusivo, común a todos los perfiles: nunca hay dos conversaciones con la web a la
+vez, y la pausa entre peticiones también es común. Un segundo `cita-dni` espera hasta 30 s y
 después sale con el código 5 («Hay otro comando cita-dni en curso»).
 
 ## No soportado (todavía)
 
 - Modificar una cita: la web lo ofrece, pero la CLI no. Para cambiar de fecha, anula y reserva.
-- Citas múltiples, de acompañantes o de primera expedición de menores.
+- Citas múltiples: la web permite al solicitante pedir cita para él y hasta tres acompañantes
+  (menores o personas a su cargo, con o sin DNI) en una sola reserva. Mientras tanto, cada
+  persona con DNI puede tener su propio perfil.
 - El acceso con DNIe (certificado) o por pérdida o sustracción del documento.
 - Pagar la tasa (se paga en la oficina o en la web, nunca desde la CLI).

@@ -61,6 +61,22 @@ cita-dni cancel --number D123456
 cita-dni logout
 ```
 
+### Varias personas
+
+La web identifica a quien va a la cita por su propio documento. Para pedir cita a un hijo o a la
+pareja, crea un perfil con sus datos y úsalo con `--profile`:
+
+```bash
+cita-dni --profile hijo profile set     # pregunta sus datos
+cita-dni --profile hijo login           # su captcha y su sesión
+cita-dni --profile hijo quick -p 15
+cita-dni profile list
+```
+
+Cada perfil tiene su sesión, pero los comandos van de uno en uno: la pausa entre peticiones y
+el bloqueo son comunes. `--profile` vale delante o detrás del comando, y también
+`CITA_DNI_PROFILE`.
+
 `--tramite dni|pasaporte|ambos` elige la agenda. La sesión de la web caduca tras 10 minutos sin
 actividad. Si algo no funciona, `cita-dni doctor` revisa instalación, perfil, sesión y que la
 web responda (una sola petición), sin mostrar datos personales.
@@ -79,7 +95,8 @@ sin que el agente vea más datos de los necesarios:
   - `book` y `cancel` sin `--yes` devuelven `confirmation_required` con el resumen. El agente
     los repite con `--yes` solo si la persona lo confirma.
 - **El perfil lo crea la persona** con `cita-dni profile set` en su terminal; el agente solo ve
-  los datos enmascarados.
+  los datos enmascarados. Para otras personas, `--profile NOMBRE`; cada respuesta incluye
+  `profile_name`.
 
 La skill está en [skills/cita-dni/SKILL.md](skills/cita-dni/SKILL.md), con la referencia
 completa en [skills/cita-dni/references/commands.md](skills/cita-dni/references/commands.md).
@@ -111,7 +128,7 @@ ln -s ~/src/cita-dni-cli/skills/cita-dni ~/.claude/skills/cita-dni
 Funciona contra la web real: login, búsqueda, reserva, consulta y anulación verificadas el
 2026-12-20. El acceso con NIE está implementado según el formulario de la web, pero no se ha
 probado con un NIE real. No hay modificación de cita (se anula y se vuelve a reservar), citas
-múltiples ni vigilancia de huecos. Los cambios están en [CHANGELOG.md](CHANGELOG.md).
+múltiples (solicitante con acompañantes) ni vigilancia de huecos. Los cambios están en [CHANGELOG.md](CHANGELOG.md).
 
 Si la web cambia, la CLI termina con el código 7 (`site_changed`) en vez de dar resultados
 vacíos. `--dump-dir DIR` guarda las páginas recibidas para depurar; contienen datos personales,

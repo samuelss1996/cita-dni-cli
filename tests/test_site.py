@@ -244,3 +244,37 @@ def test_dump_files_are_private(site: FakeSite, profile: Profile, dirs: Path) ->
     files = list(dump.iterdir())
     assert files and all(f.stat().st_mode & 0o077 == 0 for f in files)
     assert dump.stat().st_mode & 0o077 == 0
+
+
+def test_profiles_share_throttle_and_lock(profile: Profile, site: FakeSite, dirs: Path) -> None:
+    from cita_dni.errors import Unavailable
+    from cita_dni.session import SessionStore
+
+    now = [1000.0]
+    waits: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        now[0] += seconds
+
+    def client(name: str) -> SiteClient:
+        return SiteClient(
+            SessionStore(profile=name),
+            transport=httpx.MockTransport(site.handler),
+            sleep=sleep,
+            clock=lambda: now[0],
+            min_interval=2.0,
+        )
+
+    first = client("default")
+    first.ping()
+    # Otra persona no puede usar la web mientras el primer comando sigue en marcha...
+    with pytest.raises(Unavailable):
+        SessionStore(profile="hijo").lock(timeout=0.3)
+    first.close()
+    # ...y su primera petición respeta la pausa de la anterior, aunque sea otro perfil.
+    second = client("hijo")
+    second.ping()
+    second.close()
+    assert waits == [pytest.approx(2.0)]
+    assert second.store.directory == dirs / "state" / "profiles" / "hijo"

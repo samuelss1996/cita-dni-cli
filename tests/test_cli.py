@@ -20,7 +20,7 @@ runner = CliRunner()
 def fake_client(site: FakeSite, dirs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def make(opts: cli.Options, store: SessionStore | None = None) -> SiteClient:
         return SiteClient(
-            store or SessionStore(),
+            store or SessionStore(profile=opts.profile),
             transport=httpx.MockTransport(site.handler),
             sleep=lambda _: None,
         )
@@ -267,3 +267,84 @@ def test_doctor_checks_site_without_touching_session(profile: Profile, site: Fak
     assert "00000000" not in json.dumps(data)
     code, data = run("status")
     assert data["logged_in"] is True
+
+
+HIJO = (
+    "--profile", "hijo", "profile", "set", "--dni", "87654321X", "--team", "15771L6D1",
+    "--valid-until", "01/01/2031", "--support", "BBB000000",
+)  # fmt: skip
+
+
+def test_profiles_keep_people_apart(profile: Profile, site: FakeSite, dirs: Path) -> None:
+    code, data = run(*HIJO)
+    assert code == 0 and data["profile_name"] == "hijo"
+    assert data["path"].endswith("profiles/hijo.toml")
+    assert load_profile().number == "12345678"  # el perfil por defecto no cambia
+
+    code, data = run("profile", "list")
+    assert [(p["name"], p["document"]) for p in data["profiles"]] == [
+        ("default", "*****678Z"),
+        ("hijo", "*****321X"),
+    ]
+
+    code, data = run("--profile", "hijo", "login")
+    assert code == ExitCode.NEEDS_HUMAN
+    assert "cita-dni --profile hijo login --captcha" in data["next_step"]
+    assert data["captcha_image"].endswith("profiles/hijo/captcha.jpg")
+    code, data = run("--profile", "hijo", "login", "--captcha", "AB12")
+    assert code == 0 and data["profile_name"] == "hijo"
+    sent = [r for r in site.requests if r.url.path.endswith("Autentificar.action")][-1]
+    assert "numDocumento=87654321" in sent.content.decode()
+
+    # Cada persona tiene su sesión: la del perfil por defecto sigue sin iniciar.
+    assert run("status")[1]["logged_in"] is False
+    assert run("--profile", "hijo", "status")[1]["logged_in"] is True
+    assert (dirs / "state" / "profiles" / "hijo" / "session.json").exists()
+
+
+def test_profile_hints_name_the_profile(profile: Profile) -> None:
+    code, data = run("--profile", "pareja", "login")
+    assert code == ExitCode.PROFILE and "'pareja'" in data["error"]["message"]
+    assert "`cita-dni --profile pareja profile set`" in data["error"]["hint"]
+    assert "`cita-dni profile list`" in data["error"]["hint"]
+
+    run(*HIJO)
+    code, data = run("--profile", "hijo", "offices", "--province", "15")
+    assert code == ExitCode.NOT_LOGGED_IN
+    assert "`cita-dni --profile hijo login`" in data["error"]["hint"]
+
+
+def test_profile_option_anywhere_and_validated(
+    profile: Profile, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(*HIJO)
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["profile", "show", "--profile", "hijo"])
+    assert exit_info.value.code == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["profile_name"] == "hijo" and data["profile"]["document"] == "*****321X"
+
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["provinces", "--profile", "Mi Hijo"])
+    assert exit_info.value.code == ExitCode.USAGE
+    assert json.loads(capsys.readouterr().err)["error"]["type"] == "usage"
+
+
+def test_profile_remove_needs_confirmation(profile: Profile, dirs: Path) -> None:
+    run(*HIJO)
+    run("--profile", "hijo", "login")
+    hijo_state = dirs / "state" / "profiles" / "hijo"
+    assert hijo_state.exists()
+
+    code, data = run("profile", "remove", "hijo")
+    assert code == ExitCode.NEEDS_HUMAN and data["status"] == "confirmation_required"
+    assert (dirs / "config" / "profiles" / "hijo.toml").exists()
+
+    code, data = run("profile", "remove", "hijo", "--yes")
+    assert code == 0 and data["status"] == "removed"
+    assert not (dirs / "config" / "profiles" / "hijo.toml").exists() and not hijo_state.exists()
+    assert load_profile().number == "12345678"
+    assert [p["name"] for p in run("profile", "list")[1]["profiles"]] == ["default"]
+
+    code, _ = run("profile", "remove", "hijo", "--yes")
+    assert code == ExitCode.USAGE

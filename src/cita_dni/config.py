@@ -10,10 +10,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .errors import ProfileError
+from .errors import ProfileError, UsageError
 from .parsing import mask_document
 
 DNI_LETTERS = "TRWAGMYFPDXBNJZSQVHLCKE"
+DEFAULT_PROFILE = "default"
+_PROFILE_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 
 
 def config_dir() -> Path:
@@ -30,8 +32,39 @@ def state_dir() -> Path:
     return Path(base) / "cita-dni"
 
 
-def profile_path() -> Path:
-    return config_dir() / "profile.toml"
+def check_profile_name(name: str | None) -> str:
+    """Nombre de perfil: minúsculas, cifras, `-` y `_` (p. ej. `hijo`, `pareja`)."""
+    value = (name or DEFAULT_PROFILE).strip().lower()
+    if not _PROFILE_NAME.fullmatch(value):
+        raise UsageError(
+            f"Nombre de perfil no válido: {name!r}.",
+            hint="Usa minúsculas, cifras, - o _ (hasta 32 caracteres), p. ej. hijo o pareja.",
+        )
+    return value
+
+
+def profile_path(name: str = DEFAULT_PROFILE) -> Path:
+    """El perfil por defecto sigue en `profile.toml`; los demás, en `profiles/<nombre>.toml`."""
+    if name == DEFAULT_PROFILE:
+        return config_dir() / "profile.toml"
+    return config_dir() / "profiles" / f"{name}.toml"
+
+
+def profile_state_dir(name: str = DEFAULT_PROFILE) -> Path:
+    """Sesión, captcha y justificantes de cada perfil. El bloqueo y la pausa entre peticiones
+    son comunes a todos (en `state_dir()`), para no hablar con la web en paralelo."""
+    if name == DEFAULT_PROFILE:
+        return state_dir()
+    return state_dir() / "profiles" / name
+
+
+def list_profiles() -> list[str]:
+    names = [DEFAULT_PROFILE] if profile_path().exists() else []
+    folder = config_dir() / "profiles"
+    if folder.is_dir():
+        stems = (p.stem for p in folder.glob("*.toml"))
+        names += sorted(s for s in stems if _PROFILE_NAME.fullmatch(s) and s != DEFAULT_PROFILE)
+    return names
 
 
 def write_private(path: Path, content: str | bytes) -> None:

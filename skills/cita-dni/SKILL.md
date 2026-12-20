@@ -29,7 +29,10 @@ claro, `cita-dni doctor` revisa instalación, perfil, sesión y web sin mostrar 
    tras `blocked`/`unavailable`: informa y espera a que la persona decida.
 4. **No pagues nada.** La web ofrece pagar la tasa; la CLI no lo hace y tú tampoco.
 5. **Datos personales:** no pidas que pegue su DNI en el chat si puede ejecutar ella
-   `cita-dni profile set`. No muestres el contenido de `~/.config/cita-dni/profile.toml`.
+   `cita-dni profile set`. No muestres el contenido de los perfiles (`~/.config/cita-dni/`).
+6. **Para quién es la cita.** Cada persona tiene su perfil. Si no está claro para quién
+   es (ella, un hijo, su pareja…), pregúntalo antes de reservar o anular, y usa ese
+   `--profile` en todos los comandos de esa cita.
 
 ## Flujo
 
@@ -51,6 +54,28 @@ También acepta opciones (`--dni 12345678Z --team 15028A5R1 --valid-until 31/12/
 
 `--team` es el «equipo de expedición» del reverso del DNI. El móvil y el correo son opcionales:
 solo sirven para recibir el justificante.
+
+#### Varias personas
+
+La web identifica a quien va a la cita por **su** documento: para la cita de un hijo o de la
+pareja se inicia sesión con el DNI de esa persona. Cada una tiene su perfil, con nombre:
+
+```bash
+cita-dni profile list                      # perfiles: nombre, documento enmascarado, sesión
+cita-dni --profile hijo profile set        # en su terminal: pregunta los datos de esa persona
+cita-dni --profile hijo login              # su propio captcha y su propia sesión
+cita-dni --profile hijo quick -p 15
+```
+
+`--profile` (o `CITA_DNI_PROFILE`) vale delante o detrás del comando. Sin él se usa `default`.
+Cada perfil tiene su sesión de 10 minutos, pero los comandos de todos los perfiles van de uno
+en uno (no los lances en paralelo). Todas las respuestas incluyen `profile_name`: compruébalo
+antes de confirmar. Los datos de otra persona solo con su consentimiento (o el de quien tenga
+su tutela). Hay `cita-dni profile remove NOMBRE` (pide `--yes`) para borrar un perfil y su
+estado local.
+
+Las citas múltiples de la web (solicitante con hasta tres acompañantes, o primera expedición de
+un menor) todavía no están en la CLI.
 
 ### 2. Iniciar sesión (captcha)
 

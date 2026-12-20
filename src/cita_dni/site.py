@@ -123,10 +123,11 @@ class SiteClient:
         self.store.save(self.state)
 
     def _throttle(self) -> None:
-        wait = self.state.last_request + self.min_interval - self._clock()
+        # Común a todos los perfiles y procesos: la pausa se respeta aunque cambie la persona.
+        wait = self.store.last_request() + self.min_interval - self._clock()
         if wait > 0:
             self._sleep(wait)
-        self.state.last_request = self._clock()
+        self.store.mark_request(self._clock())
 
     def _request(
         self,
@@ -223,7 +224,7 @@ class SiteClient:
     def start_login(self, doc_type: str = "dni", *, audio: bool = False) -> CaptchaChallenge:
         """Abre una sesión nueva y descarga el captcha para que lo resuelva una persona."""
         self.http.cookies.clear()
-        self.state = SessionState(last_request=self.state.last_request, doc_type=doc_type)
+        self.state = SessionState(doc_type=doc_type)
         self._referer = BASE_URL
         self._request("GET", BASE_URL.removesuffix("citaPreviaDni/"))
         self._request("GET", "Inicio.action")
@@ -289,7 +290,7 @@ class SiteClient:
                 self._request("GET", "Salir.action")
         finally:
             self.http.cookies.clear()
-            self.state = SessionState(last_request=self.state.last_request)
+            self.state = SessionState()
 
     def ping(self) -> str:
         """Abre la pantalla de entrada con un cliente sin cookies (una sola petición):

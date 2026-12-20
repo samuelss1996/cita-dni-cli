@@ -29,7 +29,10 @@ from rich.table import Table
 from . import __version__
 from .captcha import open_viewer, render_ansi
 from .config import (
+    DEFAULT_PROFILE,
     Profile,
+    check_profile_name,
+    list_profiles,
     load_profile,
     normalize_valid_until,
     profile_path,
@@ -66,6 +69,7 @@ WEEKDAYS = {"lun": 0, "mar": 1, "mie": 2, "mié": 2, "jue": 3, "vie": 4, "sab": 
 
 FORMATS = ("json", "pretty")
 FORMAT_ENV = "CITA_DNI_FORMAT"
+PROFILE_ENV = "CITA_DNI_PROFILE"
 
 
 @dataclass
@@ -73,6 +77,22 @@ class Options:
     format: str = "json"
     dump_dir: Path | None = None
     min_interval: float = DEFAULT_MIN_INTERVAL
+    profile: str = DEFAULT_PROFILE
+
+    def command(self, rest: str) -> str:
+        """Comando completo para sugerir, con `--profile` si no es el perfil por defecto."""
+        if self.profile == DEFAULT_PROFILE:
+            return f"cita-dni {rest}"
+        return f"cita-dni --profile {self.profile} {rest}"
+
+    def adapt(self, text: str) -> str:
+        """Ajusta las sugerencias `cita-dni ...` de un texto al perfil en uso."""
+        if self.profile == DEFAULT_PROFILE:
+            return text
+        # `profile list` y `profile remove` no dependen del perfil en uso.
+        return re.sub(
+            r"`cita-dni (?!profile (?:list|remove))", f"`cita-dni --profile {self.profile} ", text
+        )
 
     @property
     def json(self) -> bool:
@@ -103,7 +123,11 @@ def _emit(
     exit_code: int = ExitCode.OK,
 ) -> None:
     if opts.json:
-        _write_json(sys.stdout, {"ok": exit_code == ExitCode.OK, **data})
+        if isinstance(data.get("next_step"), str):
+            data = {**data, "next_step": opts.adapt(data["next_step"])}
+        _write_json(
+            sys.stdout, {"ok": exit_code == ExitCode.OK, "profile_name": opts.profile, **data}
+        )
     elif human:
         human()
     if exit_code:
@@ -120,6 +144,8 @@ def _then(*actions: Callable[[], object]) -> Callable[[], None]:
 
 def _fail(opts: Options, error: CitaError) -> NoReturn:
     """Errores: en JSON, `{"error": {...}}` en stderr y stdout vacío."""
+    if error.hint:
+        error.hint = opts.adapt(error.hint)
     if opts.json:
         _write_json(sys.stderr, {"error": error.to_dict()})
     else:
@@ -152,8 +178,23 @@ class _Cancelled(CitaError):
 
 def _client(opts: Options, store: SessionStore | None = None) -> SiteClient:
     return SiteClient(
-        store or SessionStore(), min_interval=opts.min_interval, dump_dir=opts.dump_dir
+        store or SessionStore(profile=opts.profile),
+        min_interval=opts.min_interval,
+        dump_dir=opts.dump_dir,
     )
+
+
+def _load_profile(opts: Options) -> Profile:
+    try:
+        return load_profile(profile_path(opts.profile))
+    except ProfileError as exc:
+        if opts.profile != DEFAULT_PROFILE and not profile_path(opts.profile).exists():
+            exc.message = f"No hay un perfil llamado {opts.profile!r}."
+            exc.hint = (
+                "Créalo con `cita-dni profile set` (en una terminal pregunta los datos de esa "
+                "persona) o mira los que hay con `cita-dni profile list`."
+            )
+        raise
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -244,6 +285,13 @@ def _version(value: bool) -> None:
         raise typer.Exit()
 
 
+def _check_profile(value: str) -> str:
+    try:
+        return check_profile_name(value)
+    except UsageError as exc:
+        raise typer.BadParameter(exc.message) from None
+
+
 def _check_format(value: str) -> str:
     value = value.strip().lower()
     if value not in FORMATS:
@@ -269,6 +317,17 @@ def main_options(
         bool,
         typer.Option("--json", hidden=True, help="Alias de --format json."),
     ] = False,
+    profile: Annotated[
+        str,
+        typer.Option(
+            "--profile",
+            "-P",
+            envvar=PROFILE_ENV,
+            callback=_check_profile,
+            help="Persona para la que se actúa (perfil con sus datos y su propia sesión). "
+            "Por defecto, `default`. Ver `cita-dni profile list`.",
+        ),
+    ] = DEFAULT_PROFILE,
     dump_dir: Annotated[
         Path | None,
         typer.Option(
@@ -295,6 +354,7 @@ def main_options(
         format="json" if json_output else output_format,
         dump_dir=dump_dir,
         min_interval=min_interval,
+        profile=profile,
     )
 
 
@@ -324,9 +384,10 @@ def profile_set(
     ] = None,
     email: Annotated[str | None, typer.Option(help="Correo para el justificante.")] = None,
 ) -> None:
-    """Crea o actualiza el perfil. Solo cambia los campos indicados.
+    """Crea o actualiza un perfil. Solo cambia los campos indicados.
 
-    Sin opciones y en una terminal, pregunta los datos (no quedan en el historial).
+    Sin opciones y en una terminal, pregunta los datos (no quedan en el historial). Para otra
+    persona: `cita-dni --profile hijo profile set`.
     """
 
     def run(opts: Options) -> None:
@@ -334,7 +395,8 @@ def profile_set(
         given = (dni, nie, team, valid_until, support, support_letter, phone, email)
         if all(v is None for v in given) and opts.interactive:
             # Evita que los datos queden en el historial de la shell o en `ps`.
-            err.print("Datos del DNI (Enter deja el valor actual):")
+            who = "" if opts.profile == DEFAULT_PROFILE else f" del perfil {opts.profile!r}"
+            err.print(f"Datos del DNI{who} (Enter deja el valor actual):")
             dni = typer.prompt("DNI con letra", default="", show_default=False, err=True) or None
             team = (
                 typer.prompt("Equipo de expedición", default="", show_default=False, err=True)
@@ -351,8 +413,9 @@ def profile_set(
             )
             phone = typer.prompt("Móvil", default="", show_default=False, err=True) or None
             email = typer.prompt("Correo", default="", show_default=False, err=True) or None
+        target = profile_path(opts.profile)
         try:
-            current = load_profile()
+            current = load_profile(target) if target.exists() else None
         except ProfileError:
             current = None
         if dni and nie:
@@ -375,7 +438,7 @@ def profile_set(
             changes["phone"] = _normalize_phone(phone) if phone.strip() else ""
         if email is not None:
             changes["email"] = email.strip()
-        path = save_profile(replace(base, **changes))
+        path = save_profile(replace(base, **changes), target)
         profile = load_profile(path)
         _emit(
             opts,
@@ -391,15 +454,102 @@ def profile_show(ctx: typer.Context) -> None:
     """Muestra el perfil con los datos enmascarados."""
 
     def run(opts: Options) -> None:
-        profile = load_profile()
-        data = {"status": "ok", "path": str(profile_path()), "profile": profile.masked()}
+        profile = _load_profile(opts)
+        path = profile_path(opts.profile)
+        data = {"status": "ok", "path": str(path), "profile": profile.masked()}
 
         def human() -> None:
-            out.print(f"Perfil: {profile_path()}")
+            out.print(f"Perfil {opts.profile}: {path}")
             for key, value in profile.masked().items():
                 out.print(f"  {key}: {value}")
 
         _emit(opts, data, human)
+
+    _run(ctx, run)
+
+
+@profile_app.command("list")
+def profile_list(ctx: typer.Context) -> None:
+    """Lista los perfiles (una persona cada uno) con el documento enmascarado."""
+
+    def run(opts: Options) -> None:
+        items: list[dict[str, Any]] = []
+        for name in list_profiles():
+            item: dict[str, Any] = {"name": name, "path": str(profile_path(name))}
+            try:
+                masked = load_profile(profile_path(name)).masked()
+                item.update(type=masked["type"], document=masked["document"])
+            except ProfileError as exc:
+                item["error"] = exc.message
+            state = SessionStore(profile=name).load()
+            item["logged_in"] = state.is_alive()
+            items.append(item)
+
+        def human() -> None:
+            if not items:
+                out.print("No hay perfiles: crea uno con `cita-dni profile set`.")
+            for item in items:
+                session = "sesión activa" if item["logged_in"] else "sin sesión"
+                doc = item.get("document") or item.get("error", "")
+                out.print(f"{item['name']:<12} {doc:<12} {session}", highlight=False)
+
+        _emit(opts, {"status": "ok", "profiles": items}, human)
+
+    _run(ctx, run)
+
+
+@profile_app.command("remove")
+def profile_remove(
+    ctx: typer.Context,
+    name: Annotated[str, typer.Argument(help="Perfil que se borra.")],
+    yes: Annotated[bool, typer.Option("--yes", help="Borra sin preguntar.")] = False,
+) -> None:
+    """Borra un perfil y su estado local (sesión, captcha y justificantes PDF de esa persona).
+
+    No toca las citas que tenga en la web: anúlalas antes con `cancel` si hace falta.
+    """
+
+    def run(opts: Options) -> None:
+        target = check_profile_name(name)
+        path = profile_path(target)
+        store = SessionStore(profile=target)
+        if not path.exists() and not store.path.exists():
+            raise UsageError(
+                f"No hay un perfil llamado {target!r}.",
+                hint="Mira los que hay con `cita-dni profile list`.",
+            )
+        data: dict[str, Any] = {"removed_profile": target, "path": str(path)}
+        if not yes:
+            if not opts.interactive:
+                _emit(
+                    opts,
+                    {
+                        "status": "confirmation_required",
+                        **data,
+                        "next_step": "Borra datos personales de esa persona: pide confirmación "
+                        "y repite con --yes.",
+                    },
+                    lambda: err.print("Repite con --yes para borrarlo."),
+                    exit_code=ExitCode.NEEDS_HUMAN,
+                )
+            if not typer.confirm(f"¿Borrar el perfil {target!r}?", default=False, err=True):
+                _emit(
+                    opts,
+                    {"status": "cancelled_by_user", **data},
+                    lambda: out.print("No se ha borrado nada."),
+                )
+                return
+        fd = store.lock()  # que ningún comando de esa persona esté usando la sesión
+        try:
+            path.unlink(missing_ok=True)
+            store.clear_profile_files()
+        finally:
+            store.unlock(fd)
+        _emit(
+            opts,
+            {"status": "removed", **data},
+            lambda: out.print(f"Perfil {target!r} borrado."),
+        )
 
     _run(ctx, run)
 
@@ -457,7 +607,7 @@ def login(
     """
 
     def run(opts: Options) -> None:
-        profile = load_profile()
+        profile = _load_profile(opts)
         with _client(opts) as client:
             if captcha:
                 try:
@@ -486,7 +636,9 @@ def login(
                     _captcha_payload(challenge),
                     _then(
                         lambda: _show_captcha(challenge, open_image),
-                        lambda: err.print("Completa con: cita-dni login --captcha <TEXTO>"),
+                        lambda: err.print(
+                            f"Completa con: {opts.command('login --captcha <TEXTO>')}"
+                        ),
                     ),
                     exit_code=ExitCode.NEEDS_HUMAN,
                 )
@@ -575,7 +727,9 @@ def doctor(
     """
 
     def run(opts: Options) -> None:
-        checks = run_checks(lambda store: _client(opts, store), offline=offline)
+        checks = run_checks(
+            lambda store: _client(opts, store), offline=offline, profile=opts.profile
+        )
         code = doctor_exit_code(checks)
 
         def human() -> None:
@@ -817,7 +971,7 @@ def book(
         if when is None:
             raise UsageError("Indica la fecha con --date AAAA-MM-DD.")
         hour = _parse_time(time_)
-        profile = load_profile()
+        profile = _load_profile(opts)
         contact_phone = "" if no_contact else (phone if phone is not None else profile.phone)
         contact_email = "" if no_contact else (email if email is not None else profile.email)
         if phone is not None and not no_contact:
@@ -1075,8 +1229,35 @@ def _format_from_argv(argv: list[str]) -> str:
     return fmt if fmt in FORMATS else "json"
 
 
+_GLOBAL_WITH_VALUE = ("--profile", "-P", "--format", "-f")
+_GLOBAL_FLAGS = ("--json",)
+
+
+def _hoist_globals(args: list[str]) -> list[str]:
+    """Permite las opciones globales en cualquier posición (`cita-dni login --profile hijo`),
+    como otros CLIs del grupo: se mueven delante del comando antes de que Typer las lea."""
+    front: list[str] = []
+    rest: list[str] = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--":
+            rest += args[i:]
+            break
+        if arg in _GLOBAL_WITH_VALUE and i + 1 < len(args):
+            front += args[i : i + 2]
+            i += 2
+            continue
+        if arg in _GLOBAL_FLAGS or arg.startswith(("--profile=", "--format=")):
+            front.append(arg)
+        else:
+            rest.append(arg)
+        i += 1
+    return front + rest
+
+
 def main(argv: list[str] | None = None) -> None:
-    args = sys.argv[1:] if argv is None else argv
+    args = _hoist_globals(sys.argv[1:] if argv is None else argv)
     try:
         code = app(args=args, prog_name="cita-dni", standalone_mode=False)
     except typer.TyperException as exc:  # errores de uso que detecta Typer (exit 2)

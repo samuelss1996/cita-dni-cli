@@ -7,8 +7,8 @@ src/cita_dni/
   site.py            SiteClient: sesión HTTP, pausas, navegación, login, reserva y anulación
   parsing.py         Funciones puras HTML -> modelos; clasifica cada página por su <h1>
   models.py          Province, Office, Slot, Calendar, BookingSummary, Appointment, Menu…
-  config.py          Rutas, perfil del solicitante (TOML 600) y validación del documento
-  session.py         Estado entre procesos: cookies, sesión viva, última petición
+  config.py          Rutas, perfiles con nombre (TOML 600) y validación del documento
+  session.py         Estado por perfil (cookies, sesión viva); bloqueo y pausa comunes
   captcha.py         Dibujo del captcha en la terminal y apertura con el visor del sistema
   errors.py          Errores tipados con código JSON y código de salida
   provinces*.py      Tabla estática de provincias y búsqueda por código o nombre
@@ -23,6 +23,9 @@ tests/               Pruebas sin red con páginas reales anonimizadas y una web 
 - `site` no imprime ni pregunta nada: devuelve modelos o lanza errores de `errors.py`.
 - `parsing` lanza `SiteChanged` cuando falta la estructura esperada. Una página inesperada nunca
   se interpreta como «sin huecos».
+- Cada perfil (una persona) tiene su `SessionStore` en su propia carpeta de estado. El bloqueo
+  (`lock`) y la hora de la última petición (`throttle.json`) están en la carpeta común, así que
+  los perfiles nunca hablan con la web a la vez.
 - Cada comando es un proceso nuevo. `SessionStore` guarda las cookies y la hora de la última
   petición, así que la pausa mínima se respeta también entre comandos.
 - Confirmar una reserva o una anulación es siempre una llamada separada (`confirm_booking`,
