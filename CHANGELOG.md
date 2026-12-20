@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- El `.ics` de un perfil con nombre indica el comando de anulación con su `--profile`.
+- Un número de cita con un formato inesperado se trata como cambio de la web (código 7) y
+  nunca llega al nombre del justificante.
 - `profile set` rechaza una letra de soporte del NIE que no sea C o E.
 - El captcha se ve con sus píxeles reales en las terminales que muestran imágenes (protocolos
   de Kitty e iTerm2, y sixel), también por SSH; en las demás se dibuja con bloques a tamaño

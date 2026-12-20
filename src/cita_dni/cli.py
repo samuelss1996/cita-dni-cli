@@ -1196,7 +1196,13 @@ def book(
                     ics_path = target.with_suffix(".ics")
                     write_private(
                         ics_path,
-                        appointment_ics(result.appointment, address=summary.office_address),
+                        appointment_ics(
+                            result.appointment,
+                            address=summary.office_address,
+                            cancel_command=opts.command(
+                                f"cancel --number {result.appointment.number}"
+                            ),
+                        ),
                     )
         booked = result.appointment if not result.mismatch else None
         payload: dict[str, Any] = {
@@ -1344,7 +1350,8 @@ def appointments(
             if ics:
                 for item in items:
                     path = client.store.file("receipts") / f"cita-{item.number}.ics"
-                    write_private(path, appointment_ics(item))
+                    cancel_command = opts.command(f"cancel --number {item.number}")
+                    write_private(path, appointment_ics(item, cancel_command=cancel_command))
                     files[item.number] = path.resolve()
 
         def human() -> None:

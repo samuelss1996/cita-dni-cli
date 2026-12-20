@@ -50,8 +50,13 @@ def _fold(line: str) -> str:
 
 
 def appointment_ics(
-    appointment: Appointment, *, address: str = "", now: datetime | None = None
+    appointment: Appointment,
+    *,
+    address: str = "",
+    cancel_command: str = "",
+    now: datetime | None = None,
 ) -> str:
+    """`cancel_command` es el comando para anularla (con `--profile` si hace falta)."""
     tz = office_timezone(appointment.office_code)
     start = datetime.combine(appointment.date, time.fromisoformat(appointment.time), tz)
     stamp = (now or datetime.now(UTC)).astimezone(UTC)
@@ -67,8 +72,9 @@ def appointment_ics(
             f"Trámite: {appointment.procedure}" if appointment.procedure else "",
             f"Pago de la tasa: {appointment.payment_status}" if appointment.payment_status else "",
             "Lleva tu documento actual y la documentación que indica la web.",
-            "Si no puedes ir, anúlala: `cita-dni cancel --number "
-            f"{appointment.number}` o {SITE_URL}",
+            "Si no puedes ir, anúlala: `"
+            + (cancel_command or f"cita-dni cancel --number {appointment.number}")
+            + f"` o {SITE_URL}",
         )
         if line
     )

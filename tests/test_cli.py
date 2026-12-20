@@ -394,6 +394,27 @@ def test_booking_saves_a_calendar_file(profile: Profile, site: FakeSite) -> None
     assert Path(data["appointments"][0]["calendar_ics"]).exists()
 
 
+def test_calendar_file_tells_how_to_cancel_with_the_right_profile(
+    profile: Profile, site: FakeSite
+) -> None:
+    run(*HIJO)
+    run("--profile", "hijo", "login")
+    run("--profile", "hijo", "login", "--captcha", "AB12")
+    code, data = run(
+        "--profile", "hijo", "book", "--office", "15771L6D1", "--date", "2027-02-03",
+        "--time", "12:48", "--yes",
+    )  # fmt: skip
+    assert code == 0
+    unfolded = Path(data["calendar_ics"]).read_bytes().decode().replace("\r\n ", "")
+    assert "`cita-dni --profile hijo cancel --number D654321`" in unfolded
+
+    code, data = run("--profile", "hijo", "appointments", "--ics")
+    unfolded = (
+        Path(data["appointments"][0]["calendar_ics"]).read_bytes().decode().replace("\r\n ", "")
+    )
+    assert "`cita-dni --profile hijo cancel --number D654321`" in unfolded
+
+
 def test_book_first_stops_at_the_summary(profile: Profile, site: FakeSite) -> None:
     logged_in()
     code, data = run("book", "--first", "--office", "15771l6d1")
