@@ -73,6 +73,33 @@ def test_profile_set_validates_and_masks(dirs: Path) -> None:
     assert (dirs / "config" / "profile.toml").stat().st_mode & 0o077 == 0
 
 
+def test_nie_profile_logs_in_through_the_nie_form(dirs: Path, site: FakeSite) -> None:
+    nie = ("--nie", "X1234567L", "--valid-until", "2030-01-01", "--support", "E00000000")
+    code, data = run("profile", "set", *nie, "--support-letter", "X")
+    assert code == ExitCode.PROFILE  # la letra del soporte solo puede ser C o E
+    code, data = run("profile", "set", "--nie", "X1234567A", "--valid-until", "2030-01-01")
+    assert code == ExitCode.PROFILE  # la letra no corresponde al número
+
+    code, data = run("profile", "set", *nie, "--support-letter", "e")
+    assert code == 0 and data["profile"]["type"] == "nie"
+    assert "X1234567" not in json.dumps(data)
+
+    code, data = run("login")
+    assert code == ExitCode.NEEDS_HUMAN and data["status"] == "captcha_required"
+    form_page = next(r for r in site.requests if r.url.path.endswith("InicioDNINIE.action"))
+    assert dict(form_page.url.params) == {"documento": "X", "tipo": "NIE"}
+
+    code, data = run("login", "--captcha", "AB12")
+    assert code == 0 and data["status"] == "logged_in"
+    post = next(r for r in site.requests if r.url.path.endswith("Autentificar.action"))
+    form = dict(httpx.QueryParams(post.content.decode()))
+    assert form["idDocumento"] == "X"
+    assert (form["numDocumento"], form["letraDocumento"]) == ("X1234567", "L")
+    assert (form["numSoporte"], form["letraNumSoporte"]) == ("E00000000", "E")
+    assert form["fechaValidez"] == "01/01/2030"
+    assert "codEquipo" not in form  # el equipo de expedición solo existe en el DNI
+
+
 def test_login_two_steps_for_agents(profile: Profile, site: FakeSite) -> None:
     code, data = run("login")
     assert code == ExitCode.NEEDS_HUMAN

@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- `profile set` rechaza una letra de soporte del NIE que no sea C o E.
 - El captcha se ve con sus píxeles reales en las terminales que muestran imágenes (protocolos
   de Kitty e iTerm2, y sixel), también por SSH; en las demás se dibuja con bloques a tamaño
   completo, ya sin partirse en cientos de líneas. `login --captcha-display` (o

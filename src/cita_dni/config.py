@@ -206,6 +206,8 @@ def validate(profile: Profile) -> Profile:
         raise ProfileError("Falta la fecha de validez del documento.")
     if profile.doc_type == "dni" and not re.fullmatch(r"[0-9A-Z]{9}", profile.team):
         raise ProfileError("El equipo de expedición del DNI tiene 9 caracteres (ej. 15028A5R1).")
+    if profile.doc_type == "nie" and profile.support_letter not in ("", "C", "E"):
+        raise ProfileError("La letra del soporte del NIE es C o E.")
     if profile.support_number and not re.fullmatch(r"[A-Z0-9]{9}", profile.support_number):
         raise ProfileError("El número de soporte tiene 9 caracteres (ej. AAA000000).")
     if profile.phone and not re.fullmatch(r"[6-9]\d{8}", profile.phone):
