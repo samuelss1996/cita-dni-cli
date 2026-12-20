@@ -456,3 +456,23 @@ def test_dumps_are_anonymized_unless_raw(profile: Profile, site: FakeSite, dirs:
     raw = dirs / "raw"
     run("--dump-dir", str(raw), "--dump-raw", "status")
     assert "12345678Z" in "".join(p.read_text() for p in raw.iterdir())
+
+
+def test_captcha_drawing_keeps_one_terminal_line_per_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    from rich.console import Console
+
+    from cita_dni.captcha import render_ansi
+    from cita_dni.site import CaptchaChallenge
+
+    image = Path(__file__).parent / "fixtures" / "captcha_sample.jpg"
+    buffer = io.StringIO()
+    console = Console(file=buffer, width=80, force_terminal=True, color_system="truecolor")
+    monkeypatch.setattr(cli, "err", console)
+
+    cli._show_captcha(CaptchaChallenge(image=image, audio=None, expires_in=600), open_image=False)
+
+    drawing = render_ansi(image, max_width=80)
+    assert drawing in buffer.getvalue()
+    assert all(len(line.split("\x1b[38;2;")) - 1 <= 78 for line in drawing.splitlines())

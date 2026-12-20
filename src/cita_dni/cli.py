@@ -611,8 +611,12 @@ def _captcha_payload(
 
 def _show_captcha(challenge: CaptchaChallenge, open_image: bool) -> None:
     err.print("\nCaptcha (escribe los caracteres que veas):")
-    with contextlib.suppress(Exception):  # la imagen sigue disponible en el archivo
-        err.print(render_ansi(challenge.image, max_width=100), highlight=False, markup=False)
+    if err.is_terminal:
+        with contextlib.suppress(Exception):  # la imagen sigue disponible en el archivo
+            # Directo a la terminal: Rich contaría los códigos de color como texto y
+            # partiría cada fila de la imagen en muchas líneas.
+            err.file.write(render_ansi(challenge.image, max_width=err.width) + "\n")
+            err.file.flush()
     err.print(f"[dim]Imagen: {challenge.image}[/]")
     if challenge.audio:
         err.print(f"[dim]Audio: {challenge.audio}[/]")
