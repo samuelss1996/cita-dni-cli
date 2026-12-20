@@ -133,8 +133,8 @@ ln -s ~/src/cita-dni-cli/skills/cita-dni ~/.claude/skills/cita-dni
 ## Estado
 
 Funciona contra la web real: login, búsqueda, reserva, consulta y anulación verificadas el
-2026-12-20 con el DNI. Pasaporte y «ambos» están comprobados hasta el resumen de la cita, sin
-reservar. El acceso con NIE está implementado según el formulario de la web, pero no se ha
+2026-12-20 con el DNI y también con una cita de pasaporte. «Ambos» está comprobado hasta el
+resumen de la cita, sin reservar. El acceso con NIE está implementado según el formulario de la web, pero no se ha
 probado con un NIE real. No hay modificación de cita (se anula y se vuelve a reservar), citas
 múltiples (solicitante con acompañantes) ni vigilancia de huecos. Los cambios están en [CHANGELOG.md](CHANGELOG.md).
 
