@@ -8,8 +8,8 @@
 
 ### Novedades
 
-- En PyPI (`uv tool install cita-dni`) y como plugin de Claude Code: este repositorio es también
-  su marketplace (`/plugin install cita-dni --marketplace samuelss1996/cita-dni-cli`).
+- Plugin de Claude Code: este repositorio es también su marketplace
+  (`/plugin install cita-dni --marketplace samuelss1996/cita-dni-cli`). Paquete listo para PyPI.
 - Perfiles para varias personas: `--profile NOMBRE` (o `-P`, `CITA_DNI_PROFILE`), con su propio
   perfil y su propia sesión; `profile list` y `profile remove`. El bloqueo y la pausa entre
   peticiones son comunes a todos los perfiles. Todas las respuestas JSON incluyen
