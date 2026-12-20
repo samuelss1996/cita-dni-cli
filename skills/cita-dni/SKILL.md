@@ -74,6 +74,10 @@ antes de confirmar. Los datos de otra persona solo con su consentimiento (o el d
 su tutela). Hay `cita-dni profile remove NOMBRE` (pide `--yes`) para borrar un perfil y su
 estado local.
 
+`profile show`, `profile list` y `doctor` dan `validity` (`expired`, `within_30_days`,
+`within_90_days`, `valid`, `permanent`), sin la fecha exacta. Si un documento ha caducado o
+caduca pronto, menciónalo: es buen momento para pedir la cita.
+
 Las citas múltiples de la web (solicitante con hasta tres acompañantes, o primera expedición de
 un menor) todavía no están en la CLI.
 
@@ -141,12 +145,30 @@ cita-dni book --office 15771L6D1 --date 2027-02-03 --time 12:48 --tramite dni --
 - Código 8 (`rejected`): el hueco ya no está libre, o ya hay una cita activa del mismo trámite.
   Para cambiar de fecha hay que anular primero la existente, con su confirmación.
 
+Junto al justificante queda un archivo de calendario (`calendar_ics`) con la cita, dos avisos y
+lo que hay que llevar. Ofrécelo a la persona para añadirlo a su calendario.
+
+#### «La primera que haya»
+
+Si la persona solo quiere el primer hueco libre, `--first` busca y prepara la reserva en un solo
+paso, con los mismos filtros que `quick` (o `--office` con `--from`/`--to`):
+
+```bash
+cita-dni book --first --province 15 -l "Santiago de Compostela" -w lun,mar --hours 9-13
+```
+
+Devuelve `confirmation_required` con el resumen del hueco elegido y `confirm_command`, el comando
+exacto para confirmar **ese** hueco (oficina, fecha y hora fijas). Tras la confirmación de la
+persona, ejecuta `confirm_command` tal cual. `--first` no admite `--yes`: la persona tiene que
+ver qué hueco ha salido. Sin huecos, código 8 con `error.details.reason: "no_slots"`.
+
 ### 5. Ver y anular citas
 
 ```bash
 cita-dni appointments
 cita-dni cancel --number D123456          # devuelve confirmation_required
 cita-dni cancel --number D123456 --yes    # solo tras su confirmación
+cita-dni appointments --ics               # además, un .ics por cita (calendar_ics)
 ```
 
 Al terminar, `cita-dni logout`.

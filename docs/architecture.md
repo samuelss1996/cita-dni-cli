@@ -5,15 +5,19 @@ src/cita_dni/
   cli.py             Comandos typer, salida JSON/pretty, errores en stderr, códigos de salida
   doctor.py          Comprobaciones de `cita-dni doctor` (instalación, perfil, estado, web)
   site.py            SiteClient: sesión HTTP, pausas, navegación, login, reserva y anulación
-  parsing.py         Funciones puras HTML -> modelos; clasifica cada página por su <h1>
+  parsing.py         Funciones puras HTML -> modelos; clasifica cada página por su <h1>;
+                     anonimiza las páginas que se guardan con --dump-dir
   models.py          Province, Office, Slot, Calendar, BookingSummary, Appointment, Menu…
+  ics.py             Archivo de calendario (.ics) de una cita, en UTC con la hora de la oficina
   config.py          Rutas, perfiles con nombre (TOML 600) y validación del documento
   session.py         Estado por perfil (cookies, sesión viva); bloqueo y pausa comunes
   captcha.py         Dibujo del captcha en la terminal y apertura con el visor del sistema
   errors.py          Errores tipados con código JSON y código de salida
   provinces*.py      Tabla estática de provincias y búsqueda por código o nombre
 skills/cita-dni/     Skill para agentes (SKILL.md y referencia de comandos)
-tests/               Pruebas sin red con páginas reales anonimizadas y una web simulada
+tests/               Pruebas sin red con páginas reales anonimizadas y una web simulada;
+                     test_live.py (marca `live`) hace una petición real a la pantalla de entrada
+.github/workflows/   ci.yml en cada push; site-check.yml los lunes ejecuta `pytest -m live`
 ```
 
 ## Principios
@@ -45,6 +49,8 @@ tests/               Pruebas sin red con páginas reales anonimizadas y una web 
 3. **Reserva:**
    - `prepare_booking`: comprueba el menú → calendario → mes y día → hora → resumen, y verifica
      que el resumen coincide.
+   - `book --first` busca antes el hueco con `quick` (provincia) o `slots(max_days=1)`
+     (oficina) y sigue igual; la confirmación es otra llamada con `confirm_command`.
    - `confirm_booking`: `POST GestionarCita_solicitar`.
    - `booking_receipt`: descarga el PDF.
 4. **Gestión:**

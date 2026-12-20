@@ -119,12 +119,14 @@ class BookingSummary:
     expeditions: str
     procedure: str
     hidden_fields: dict[str, str] = field(default_factory=dict)
+    office_address: str = ""  # de la lista de oficinas; el resumen de la web no la trae
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "document": self.document,
             "office_code": self.office_code,
             "office_name": self.office_name,
+            "office_address": self.office_address,
             "date": self.date.isoformat(),
             "time": self.time,
             "expedition_type": self.expedition_type,

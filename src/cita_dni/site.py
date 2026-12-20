@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote, urljoin
@@ -69,6 +69,8 @@ class SiteClient:
         min_interval: float = DEFAULT_MIN_INTERVAL,
         timeout: float = 30.0,
         dump_dir: Path | None = None,
+        dump_raw: bool = False,
+        dump_known: dict[str, str] | None = None,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.time,
@@ -78,6 +80,8 @@ class SiteClient:
         self.state: SessionState = store.load()
         self.min_interval = min_interval
         self.dump_dir = dump_dir
+        self.dump_raw = dump_raw
+        self.dump_known = dump_known or {}
         self._sleep = sleep
         self._clock = clock
         self._dump_counter = len(list(dump_dir.iterdir())) if dump_dir and dump_dir.exists() else 0
@@ -177,8 +181,19 @@ class SiteClient:
             return
         self._dump_counter += 1
         name = re.sub(r"[^A-Za-z0-9_.-]+", "_", path.split("?")[0] or "index")[:60]
-        ext = ".jpg" if "image" in response.headers.get("content-type", "") else ".html"
-        write_private(self.dump_dir / f"{self._dump_counter:02d}-{name}{ext}", response.content)
+        kind = response.headers.get("content-type", "")
+        stem = f"{self._dump_counter:02d}-{name}"
+        if "image" in kind:
+            write_private(self.dump_dir / f"{stem}.jpg", response.content)  # captcha: sin datos
+        elif self.dump_raw:
+            write_private(self.dump_dir / f"{stem}.html", response.content)
+        elif response.content.startswith(b"%PDF") or "pdf" in kind or "download" in kind:
+            note = "PDF omitido: contiene datos personales.\n"
+            write_private(self.dump_dir / f"{stem}.txt", note)
+        else:
+            write_private(
+                self.dump_dir / f"{stem}.html", p.anonymize(response.text, self.dump_known)
+            )
 
     def _page(self, path: str, *, data: dict[str, str | list[str]] | None = None) -> BeautifulSoup:
         """Pide una página y sigue las pantallas de espera (`meta refresh`)."""
@@ -309,6 +324,9 @@ class SiteClient:
             raise Unavailable("La web de cita previa dice que no está disponible ahora mismo.")
         if kind is not PageKind.LOGIN:
             raise SiteChanged("La pantalla de entrada no es la esperada.", page=kind.value)
+        missing = p.missing_login_fields(doc)
+        if missing:
+            raise SiteChanged(f"El formulario de entrada ha cambiado: falta {', '.join(missing)}.")
         return p.page_title(doc)
 
     def check(self) -> bool:
@@ -516,7 +534,7 @@ class SiteClient:
         summary = p.parse_booking_form(doc)
         if summary.date != day or summary.time != time_ or summary.office_code != office.code:
             raise SiteChanged("El resumen de la cita no coincide con el hueco elegido.")
-        return summary
+        return replace(summary, office_address=office.address)
 
     def confirm_booking(self, summary: BookingSummary, *, phone: str, email: str) -> BookingResult:
         """Pulsa «Confirmar». Solo debe llamarse tras la confirmación de la persona."""

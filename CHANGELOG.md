@@ -8,6 +8,19 @@
 - Las opciones globales (`--profile`, `--format`, `--json`) valen también detrás del comando.
 - Todas las respuestas JSON incluyen `profile_name`.
 - La pausa entre peticiones se guarda en `throttle.json`, no en la sesión.
+- `book --first`: busca el primer hueco libre (en una provincia, con los filtros de `quick`, o en
+  una oficina) y prepara su reserva. Nunca confirma solo: devuelve `confirm_command`, que todas
+  las respuestas de `book` incluyen ahora.
+- Archivo de calendario `.ics` junto al justificante (`calendar_ics`), con la hora de la oficina,
+  la dirección, qué llevar y dos avisos. `appointments --ics` lo genera para las citas
+  existentes. El resumen de `book` incluye `office_address`.
+- `validity` en `profile show`, `profile list` y `doctor`: avisa si el documento ha caducado o
+  caduca en menos de 30 días o 3 meses, sin dar la fecha.
+- `--dump-dir` anonimiza las páginas (documento, soporte, validez, móvil, correo, números de cita)
+  y no guarda PDF; `--dump-raw` las guarda tal cual.
+- `doctor` comprueba también que el formulario de entrada conserve sus campos y el captcha.
+- Prueba `pytest -m live` y comprobación semanal en GitHub Actions contra la pantalla de entrada
+  real; plantilla de incidencia.
 
 ## 0.1.0 — 2026-12-20
 

@@ -8,7 +8,8 @@ Opciones globales (delante o detrás del comando):
 | `--json` | Alias de `--format json`, por compatibilidad |
 | `--profile NOMBRE` (`-P`, o `CITA_DNI_PROFILE`) | Persona para la que se actúa: su perfil y su sesión. Por defecto `default`. Minúsculas, cifras, `-` y `_` |
 | `--min-interval S` | Pausa mínima entre peticiones (por defecto 1,5 s; mínimo 1 s) |
-| `--dump-dir DIR` | Guarda las páginas recibidas para depurar. Contienen datos personales |
+| `--dump-dir DIR` | Guarda las páginas recibidas para depurar, anonimizadas: documento, móvil, correo y números de cita sustituidos por valores ficticios; los PDF no se guardan |
+| `--dump-raw` | Con `--dump-dir`, guarda las páginas tal cual. Contienen datos personales: no las compartas |
 | `--version` | Versión |
 
 Las fechas se aceptan como `AAAA-MM-DD` o `dd/mm/aaaa`, y la salida JSON las da en ISO.
@@ -42,7 +43,11 @@ Comprueba la versión, que `cita-dni` esté en el PATH, el perfil (solo qué cam
 permisos), el directorio de estado, si hay otro comando en curso, la sesión local y, salvo con
 `--offline`, que la web responda: una sola petición sin cookies a la pantalla de entrada, que
 no toca la sesión. Termina con 0 si no hay fallos (los avisos no cuentan) o con el código del
-primer fallo (9 sin perfil, 5 web caída, 7 web cambiada).
+primer fallo (9 sin perfil, 5 web caída, 7 web cambiada). La comprobación de la web incluye
+que el formulario de entrada conserve sus campos y el captcha; si no, código 7.
+
+Si el documento del perfil ha caducado o caduca en menos de 3 meses, añade un aviso
+`validity` (`warn`, no cambia el código de salida).
 
 ```json
 {"ok": true, "status": "ok", "checks": [
@@ -63,12 +68,16 @@ Opciones: `--dni` o `--nie`, `--team` (equipo de expedición, solo DNI), `--vali
 
 ```json
 {"ok": true, "status": "ok", "path": "...",
- "profile": {"type": "dni", "document": "*****678Z", "valid_until": "**/**/2030", "...": "..."}}
+ "profile": {"type": "dni", "document": "*****678Z", "valid_until": "**/**/2030",
+   "validity": "valid", "...": "..."}}
 ```
 
+`validity` resume la validez sin dar la fecha: `permanent`, `expired`, `within_30_days`,
+`within_90_days`, `valid` o `unknown`.
+
 Con `--profile NOMBRE`, `set` y `show` trabajan sobre ese perfil. `profile list` devuelve
-`{"profiles": [{"name": "hijo", "type": "dni", "document": "*****321X", "logged_in": false,
-"path": "..."}]}`. `profile remove NOMBRE` borra el perfil y su estado local (sesión, captcha y
+`{"profiles": [{"name": "hijo", "type": "dni", "document": "*****321X", "validity": "valid",
+"logged_in": false, "path": "..."}]}`. `profile remove NOMBRE` borra el perfil y su estado local (sesión, captcha y
 justificantes); sin `--yes` devuelve `confirmation_required`. No anula sus citas en la web.
 
 Un perfil que no existe da el código 9, con un `hint` que nombra el perfil.
@@ -140,6 +149,8 @@ consultar, y `more_months` (`AAAA-MM`) los meses con agenda que no se abrieron.
 
 ## `book --office C --date F --time HH:MM [--tramite T] [--phone] [--email] [--no-contact] [--receipt PDF] [--dry-run] [--yes]`
 
+También `book --first (--province P | --office C) [filtros]`: ver más abajo.
+
 1. Comprueba que el menú de la web ofrece ese trámite. Con una cita activa del mismo trámite no
    lo ofrece, y la CLI devuelve `rejected`.
 2. Navega hasta el hueco y abre el resumen de la web, comprobando que coinciden oficina, fecha
@@ -169,9 +180,33 @@ coincide, o la página no es la confirmación esperada, devuelve `status: "uncer
 La web solo ofrece el PDF justo después de reservar. Si la descarga falla, la cita sigue
 reservada y aparece `receipt_error`.
 
+Junto al PDF se guarda `cita-<número>.ics` (`calendar_ics`): un evento de 30 minutos en la hora
+de la oficina (Canarias incluida), con la dirección, lo que hay que llevar, el estado del pago,
+cómo anular y dos avisos (un día antes y dos horas antes). No incluye el número de documento.
+
+Todas las respuestas de `book` (resumen, `dry_run`, reserva) llevan `confirm_command`: el comando
+exacto para confirmar ese hueco, con `--profile` si se usó. Si se indicaron `--phone` o
+`--email`, hay que añadirlos igual (no se copian para no repetir datos personales).
+
+### `book --first`
+
+Busca el primer hueco libre y prepara su reserva en la misma llamada:
+
+- Con `--province P`: usa la cita rápida, con sus filtros `-l/--locality` (repetible), `--from`,
+  `--to`, `-w/--weekday` y `--hours`.
+- Con `--office C`: mira el primer día con huecos de esa oficina, desde `--from` y hasta `--to`.
+
+No se combina con `--date`, `--time` ni `--yes`: devuelve `confirmation_required` (o `dry_run`)
+con `chosen: "first"`, el `summary` del hueco elegido y `confirm_command`. Para reservar, la
+persona revisa el resumen y se ejecuta `confirm_command`. En una terminal con `--format pretty`
+lo pregunta directamente. Sin huecos que cumplan los filtros, código 8 con
+`details.reason: "no_slots"` y, si la web lo da, su aviso en `hint`.
+
 El móvil se acepta con o sin `+34` y con espacios.
 
-## `appointments`
+## `appointments [--ics]`
+
+Con `--ics`, guarda cada cita en `receipts/cita-<número>.ics` y añade `calendar_ics` a cada una.
 
 ```json
 {"status": "ok", "appointments": [{"number": "D654321", "office_code": "15771L6D1",

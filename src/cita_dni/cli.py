@@ -30,6 +30,7 @@ from . import __version__
 from .captcha import open_viewer, render_ansi
 from .config import (
     DEFAULT_PROFILE,
+    VALIDITY_TEXT,
     Profile,
     check_profile_name,
     list_profiles,
@@ -38,10 +39,12 @@ from .config import (
     profile_path,
     save_profile,
     split_document,
+    write_private,
 )
 from .doctor import exit_code as doctor_exit_code
 from .doctor import run_checks
-from .errors import CitaError, ExitCode, ProfileError, UsageError
+from .errors import CitaError, ExitCode, ProfileError, Rejected, UsageError
+from .ics import appointment_ics
 from .models import Appointment, Office, Procedure, Slot
 from .provinces import PROVINCES, find_province
 from .session import SessionStore
@@ -78,6 +81,7 @@ class Options:
     dump_dir: Path | None = None
     min_interval: float = DEFAULT_MIN_INTERVAL
     profile: str = DEFAULT_PROFILE
+    dump_raw: bool = False
 
     def command(self, rest: str) -> str:
         """Comando completo para sugerir, con `--profile` si no es el perfil por defecto."""
@@ -181,7 +185,25 @@ def _client(opts: Options, store: SessionStore | None = None) -> SiteClient:
         store or SessionStore(profile=opts.profile),
         min_interval=opts.min_interval,
         dump_dir=opts.dump_dir,
+        dump_raw=opts.dump_raw,
+        dump_known=_dump_known(opts) if opts.dump_dir and not opts.dump_raw else None,
     )
+
+
+def _dump_known(opts: Options) -> dict[str, str]:
+    """Valores exactos del perfil y su sustituto sintético, para anonimizar los volcados."""
+    try:
+        profile = load_profile(profile_path(opts.profile))
+    except ProfileError:
+        return {}
+    return {
+        profile.number + profile.letter: "00000000T",
+        profile.number: "00000000",
+        profile.support_number: "AAA000000",
+        **({profile.valid_until: "01/01/2030"} if profile.valid_until != "PERMANENTE" else {}),
+        profile.phone: "600000000",
+        profile.email: "persona@example.com",
+    }
 
 
 def _load_profile(opts: Options) -> Profile:
@@ -332,10 +354,19 @@ def main_options(
         Path | None,
         typer.Option(
             "--dump-dir",
-            help="Guarda las páginas recibidas para depurar. Contienen datos "
-            "personales: no las compartas.",
+            help="Guarda las páginas recibidas para depurar o adjuntarlas a una incidencia, "
+            "anonimizadas (documento, móvil, correo, validez, soporte y números de cita "
+            "sustituidos). Revísalas antes de compartirlas.",
         ),
     ] = None,
+    dump_raw: Annotated[
+        bool,
+        typer.Option(
+            "--dump-raw",
+            help="Con --dump-dir, guarda las páginas tal cual, con tus datos. Solo para "
+            "depurar en local: no las compartas.",
+        ),
+    ] = False,
     min_interval: Annotated[
         float,
         typer.Option(
@@ -355,6 +386,7 @@ def main_options(
         dump_dir=dump_dir,
         min_interval=min_interval,
         profile=profile,
+        dump_raw=dump_raw,
     )
 
 
@@ -478,7 +510,9 @@ def profile_list(ctx: typer.Context) -> None:
             item: dict[str, Any] = {"name": name, "path": str(profile_path(name))}
             try:
                 masked = load_profile(profile_path(name)).masked()
-                item.update(type=masked["type"], document=masked["document"])
+                item.update(
+                    type=masked["type"], document=masked["document"], validity=masked["validity"]
+                )
             except ProfileError as exc:
                 item["error"] = exc.message
             state = SessionStore(profile=name).load()
@@ -491,7 +525,8 @@ def profile_list(ctx: typer.Context) -> None:
             for item in items:
                 session = "sesión activa" if item["logged_in"] else "sin sesión"
                 doc = item.get("document") or item.get("error", "")
-                out.print(f"{item['name']:<12} {doc:<12} {session}", highlight=False)
+                validity = VALIDITY_TEXT.get(item.get("validity", ""), "")
+                out.print(f"{item['name']:<12} {doc:<12} {session:<14} {validity}", highlight=False)
 
         _emit(opts, {"status": "ok", "profiles": items}, human)
 
@@ -934,9 +969,40 @@ def quick(
 @app.command()
 def book(
     ctx: typer.Context,
-    office: Annotated[str, typer.Option("--office", "-o", help="Código de la oficina.")],
-    day: Annotated[str, typer.Option("--date", "-d", help="Fecha (AAAA-MM-DD).")],
-    time_: Annotated[str, typer.Option("--time", help="Hora (HH:MM).")],
+    office: Annotated[
+        str | None, typer.Option("--office", "-o", help="Código de la oficina.")
+    ] = None,
+    day: Annotated[str | None, typer.Option("--date", "-d", help="Fecha (AAAA-MM-DD).")] = None,
+    time_: Annotated[str | None, typer.Option("--time", help="Hora (HH:MM).")] = None,
+    first: Annotated[
+        bool,
+        typer.Option(
+            "--first",
+            help="Busca y prepara el primer hueco libre: con --province (cita rápida; admite "
+            "-l, --from, --to, -w y --hours) o con --office (admite --from y --to). Siempre se "
+            "detiene en el resumen; se confirma con el comando exacto que devuelve.",
+        ),
+    ] = False,
+    province: Annotated[
+        str | None, typer.Option("--province", "-p", help="Con --first: código o nombre.")
+    ] = None,
+    locality: Annotated[
+        list[str] | None,
+        typer.Option("--locality", "-l", help="Con --first y --province: localidad (repetible)."),
+    ] = None,
+    date_from: Annotated[
+        str | None, typer.Option("--from", help="Con --first: desde (AAAA-MM-DD).")
+    ] = None,
+    date_to: Annotated[
+        str | None, typer.Option("--to", help="Con --first: hasta (AAAA-MM-DD).")
+    ] = None,
+    weekday: Annotated[
+        list[str] | None,
+        typer.Option("--weekday", "-w", help="Con --first y --province: lun, mar, mie..."),
+    ] = None,
+    hours: Annotated[
+        str | None, typer.Option("--hours", help="Con --first y --province: p. ej. 9-14.")
+    ] = None,
     tramite: ProcedureOpt = "dni",
     phone: Annotated[str | None, typer.Option(help="Móvil (por defecto, el del perfil).")] = None,
     email: Annotated[str | None, typer.Option(help="Correo (por defecto, el del perfil).")] = None,
@@ -963,14 +1029,50 @@ def book(
         ),
     ] = False,
 ) -> None:
-    """Reserva una cita. Sin --yes se detiene en el resumen y pide confirmación."""
+    """Reserva una cita. Sin --yes se detiene en el resumen y pide confirmación.
+
+    Con un hueco concreto: --office, --date y --time. Con --first, el primer hueco libre.
+    """
 
     def run(opts: Options) -> None:
         procedure = _procedure(tramite)
-        when = _parse_date(day)
-        if when is None:
-            raise UsageError("Indica la fecha con --date AAAA-MM-DD.")
-        hour = _parse_time(time_)
+        filters = {
+            "--province": province,
+            "--locality": locality,
+            "--from": date_from,
+            "--to": date_to,
+            "--weekday": weekday,
+            "--hours": hours,
+        }
+        when: date | None = None
+        hour = ""
+        if first:
+            if day or time_:
+                raise UsageError("Con --first no se indican --date ni --time.")
+            if yes:
+                raise UsageError(
+                    "--first no se combina con --yes: el hueco podría cambiar entre la búsqueda "
+                    "y la confirmación.",
+                    hint="Ejecuta --first sin --yes y confirma con el comando exacto que devuelve "
+                    "(`confirm_command`).",
+                )
+            if bool(province) == bool(office):
+                raise UsageError("Con --first indica --province o --office (uno de los dos).")
+            if office and (locality or weekday or hours):
+                raise UsageError("Con --office solo se pueden filtrar fechas (--from y --to).")
+        else:
+            used = [name for name, value in filters.items() if value]
+            if used:
+                raise UsageError(f"{', '.join(used)} solo se usan con --first.")
+            if not office or not day or not time_:
+                raise UsageError(
+                    "Indica --office, --date y --time, o usa --first para el primer hueco libre."
+                )
+            when = _parse_date(day)
+            if when is None:
+                raise UsageError("Indica la fecha con --date AAAA-MM-DD.")
+            hour = _parse_time(time_)
+        start, end = _parse_date(date_from), _parse_date(date_to)
         profile = _load_profile(opts)
         contact_phone = "" if no_contact else (phone if phone is not None else profile.phone)
         contact_email = "" if no_contact else (email if email is not None else profile.email)
@@ -979,12 +1081,39 @@ def book(
         if email is not None and email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             raise UsageError("El correo electrónico no parece válido.")
         with _client(opts) as client:
-            summary = client.prepare_booking(office.upper(), procedure, when, hour)
+            chosen: Slot | None = None
+            if first:
+                chosen = _first_slot(
+                    client,
+                    procedure,
+                    province=province,
+                    office=office,
+                    localities=locality,
+                    date_from=start,
+                    date_to=end,
+                    weekdays=_parse_weekdays(weekday),
+                    hours=_parse_hours(hours),
+                )
+                summary = client.prepare_booking(
+                    chosen.office_code, procedure, chosen.date, chosen.time
+                )
+            else:
+                assert office is not None and when is not None
+                summary = client.prepare_booking(office.upper(), procedure, when, hour)
+            confirm = opts.command(
+                f"book --office {summary.office_code} --date {summary.date.isoformat()} "
+                f"--time {summary.time} --tramite {procedure.value}"
+                + (" --no-contact" if no_contact else "")
+                + " --yes"
+            )
             data: dict[str, Any] = {
                 "summary": summary.to_dict(),
                 "contact": {"phone": _hide(contact_phone), "email": _hide(contact_email)},
                 "privacy_notice": PRIVACY_NOTICE,
+                "confirm_command": confirm,
             }
+            if first:
+                data["chosen"] = "first"
 
             def show_summary() -> None:
                 out.print("[bold]Resumen de la cita[/]")
@@ -1015,10 +1144,15 @@ def book(
                             "status": "confirmation_required",
                             **data,
                             "next_step": "Enseña el resumen (y el aviso de privacidad) a la "
-                            "persona usuaria, pide su confirmación explícita y repite el mismo "
-                            "comando con --yes.",
+                            "persona usuaria, pide su confirmación explícita y ejecuta "
+                            "`confirm_command`"
+                            + (
+                                ", con las mismas --phone/--email."
+                                if phone is not None or email is not None
+                                else "."
+                            ),
                         },
-                        _then(show_summary, lambda: err.print("Repite con --yes para confirmar.")),
+                        _then(show_summary, lambda: err.print(f"Para confirmar: {confirm}")),
                         exit_code=ExitCode.NEEDS_HUMAN,
                     )
                 show_summary()
@@ -1032,6 +1166,7 @@ def book(
             result = client.confirm_booking(summary, phone=contact_phone, email=contact_email)
             receipt_path: Path | None = None
             receipt_error: str | None = None
+            ics_path: Path | None = None
             if result.appointment:
                 target = receipt or client.store.file("receipts") / (
                     f"cita-{result.appointment.number}.pdf"
@@ -1040,6 +1175,12 @@ def book(
                     receipt_path = client.booking_receipt(target)
                 except CitaError as exc:  # la cita ya está reservada: solo avisar
                     receipt_error = exc.message
+                if not result.mismatch:
+                    ics_path = target.with_suffix(".ics")
+                    write_private(
+                        ics_path,
+                        appointment_ics(result.appointment, address=summary.office_address),
+                    )
         booked = result.appointment if not result.mismatch else None
         payload: dict[str, Any] = {
             "status": "booked" if booked else "uncertain",
@@ -1051,6 +1192,7 @@ def book(
         if booked:
             payload["appointment"] = booked.to_dict()
             payload["receipt_pdf"] = str(receipt_path.resolve()) if receipt_path else None
+            payload["calendar_ics"] = str(ics_path.resolve()) if ics_path else None
             if receipt_error:
                 payload["receipt_error"] = receipt_error
         else:
@@ -1070,6 +1212,8 @@ def book(
                 out.print(f"[bold green]Cita reservada. Número de cita: {booked.number}[/]")
                 out.print(f"  {booked.office_name} · {_fmt_date(booked.date)} a las {booked.time}")
                 out.print(f"  Justificante PDF: {receipt_path or receipt_error}")
+                if ics_path:
+                    out.print(f"  Calendario (.ics): {ics_path}")
             else:
                 out.print("[bold red]Resultado incierto: revisa tus citas.[/]")
                 if result.mismatch:
@@ -1083,6 +1227,46 @@ def book(
         _emit(opts, payload, human, exit_code=ExitCode.OK if booked else ExitCode.UNCERTAIN)
 
     _run(ctx, run)
+
+
+def _first_slot(
+    client: SiteClient,
+    procedure: Procedure,
+    *,
+    province: str | None,
+    office: str | None,
+    localities: list[str] | None,
+    date_from: date | None,
+    date_to: date | None,
+    weekdays: list[int] | None,
+    hours: list[int] | None,
+) -> Slot:
+    if province:
+        prov = find_province(province)
+        found, notice, _ = client.quick(
+            prov,
+            procedure,
+            localities=localities,
+            date_from=date_from,
+            weekdays=weekdays,
+            hours=hours,
+        )
+        where = prov.name
+    else:
+        assert office is not None
+        off, found, _, _ = client.slots(
+            office.upper(), procedure, date_from=date_from, date_to=date_to, max_days=1
+        )
+        notice, where = "", off.name
+    if date_to:
+        found = [s for s in found if s.date <= date_to]
+    if not found:
+        raise Rejected(
+            f"No hay huecos libres en {where} con esos filtros.",
+            hint=notice or "Prueba otras fechas, localidades u horas.",
+            details={"reason": "no_slots"},
+        )
+    return min(found, key=lambda s: (s.date, s.time))
 
 
 PRIVACY_NOTICE = (
@@ -1125,20 +1309,40 @@ def _appointments_table(items: list[Appointment]) -> Table:
 
 
 @app.command()
-def appointments(ctx: typer.Context) -> None:
+def appointments(
+    ctx: typer.Context,
+    ics: Annotated[
+        bool,
+        typer.Option(
+            "--ics", help="Guarda cada cita como archivo de calendario (.ics) para importarla."
+        ),
+    ] = False,
+) -> None:
     """Lista las citas activas del documento del perfil."""
 
     def run(opts: Options) -> None:
+        files: dict[str, Path] = {}
         with _client(opts) as client:
             items = client.appointments()
+            if ics:
+                for item in items:
+                    path = client.store.file("receipts") / f"cita-{item.number}.ics"
+                    write_private(path, appointment_ics(item))
+                    files[item.number] = path.resolve()
 
         def human() -> None:
             if items:
                 out.print(_appointments_table(items))
+                for number, path in files.items():
+                    out.print(f"  {number}: {path}")
             else:
                 out.print("No hay citas activas.")
 
-        _emit(opts, {"status": "ok", "appointments": [a.to_dict() for a in items]}, human)
+        listed = [
+            {**a.to_dict(), **({"calendar_ics": str(files[a.number])} if a.number in files else {})}
+            for a in items
+        ]
+        _emit(opts, {"status": "ok", "appointments": listed}, human)
 
     _run(ctx, run)
 

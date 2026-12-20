@@ -14,7 +14,14 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
 from . import __version__
-from .config import DEFAULT_PROFILE, list_profiles, load_profile, profile_path, state_dir
+from .config import (
+    DEFAULT_PROFILE,
+    VALIDITY_TEXT,
+    list_profiles,
+    load_profile,
+    profile_path,
+    state_dir,
+)
 from .errors import CitaError, ExitCode
 from .session import SessionStore
 from .site import SiteClient
@@ -78,6 +85,16 @@ def _profile(name: str) -> list[Check]:
     if others:
         detail += f". Otros perfiles: {', '.join(others)}"
     checks = [Check("profile", "ok", detail)]
+    validity = profile.validity()
+    if validity in ("expired", "within_30_days", "within_90_days"):
+        checks.append(
+            Check(
+                "validity",
+                "warn",
+                f"El documento del perfil {name}: {VALIDITY_TEXT[validity]}.",
+                hint="Pide cita para renovarlo: `cita-dni quick --province ...`.",
+            )
+        )
     if path.stat().st_mode & 0o077:
         checks.append(
             Check(

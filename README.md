@@ -52,11 +52,13 @@ cita-dni quick --province "A Coruña"                       # primeros huecos de
 cita-dni offices --province 15
 cita-dni slots --office 15771L6D1 --days 3                 # día a día en una oficina
 
-# 4. Reservar: enseña el resumen de la web y pregunta antes de confirmar
+# 4. Reservar: enseña el resumen de la web y pregunta antes de confirmar.
+#    Deja el justificante en PDF y un .ics para el calendario.
 cita-dni book --office 15771L6D1 --date 2027-02-03 --time 12:48
+cita-dni book --first -p 15 -w lun,mar --hours 9-13        # o el primer hueco libre
 
 # 5. Gestionar
-cita-dni appointments
+cita-dni appointments [--ics]
 cita-dni cancel --number D123456
 cita-dni logout
 ```
@@ -77,9 +79,11 @@ Cada perfil tiene su sesión, pero los comandos van de uno en uno: la pausa entr
 el bloqueo son comunes. `--profile` vale delante o detrás del comando, y también
 `CITA_DNI_PROFILE`.
 
+`-p` es `--province`: acepta el código INE (`15`) o el nombre (`"A Coruña"`).
 `--tramite dni|pasaporte|ambos` elige la agenda. La sesión de la web caduca tras 10 minutos sin
 actividad. Si algo no funciona, `cita-dni doctor` revisa instalación, perfil, sesión y que la
-web responda (una sola petición), sin mostrar datos personales.
+web responda (una sola petición), sin mostrar datos personales, y avisa si el documento ha
+caducado o caduca en menos de 3 meses.
 
 ## Usarla desde un agente de IA
 
@@ -93,7 +97,8 @@ sin que el agente vea más datos de los necesarios:
     persona y ejecuta `login --captcha <texto>` con lo que ella lea. El agente no debe
     intentar resolverlo.
   - `book` y `cancel` sin `--yes` devuelven `confirmation_required` con el resumen. El agente
-    los repite con `--yes` solo si la persona lo confirma.
+    los repite con `--yes` solo si la persona lo confirma. `book --first` elige el primer
+    hueco libre y devuelve `confirm_command`, el comando exacto para confirmar ese hueco.
 - **El perfil lo crea la persona** con `cita-dni profile set` en su terminal; el agente solo ve
   los datos enmascarados. Para otras personas, `--profile NOMBRE`; cada respuesta incluye
   `profile_name`.
@@ -131,13 +136,16 @@ probado con un NIE real. No hay modificación de cita (se anula y se vuelve a re
 múltiples (solicitante con acompañantes) ni vigilancia de huecos. Los cambios están en [CHANGELOG.md](CHANGELOG.md).
 
 Si la web cambia, la CLI termina con el código 7 (`site_changed`) en vez de dar resultados
-vacíos. `--dump-dir DIR` guarda las páginas recibidas para depurar; contienen datos personales,
-así que no las adjuntes tal cual en una incidencia.
+vacíos. `--dump-dir DIR` guarda las páginas recibidas para depurar, anonimizadas (documento,
+móvil, correo y números de cita ficticios), así que se pueden adjuntar a una incidencia tras
+echarles un vistazo. `--dump-raw` las guarda tal cual, con datos personales. Una comprobación
+semanal en GitHub Actions avisa si cambia la pantalla de entrada de la web.
 
 ## Desarrollo
 
 ```bash
 uv sync && uv run pytest && uv run ruff check . && uv run mypy
+uv run pytest -m live      # una petición a la web real: la pantalla de entrada sigue igual
 ```
 
 Las reglas para contribuir (también para agentes de IA) están en [AGENTS.md](AGENTS.md), la

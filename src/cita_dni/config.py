@@ -7,6 +7,7 @@ import os
 import re
 import tomllib
 from dataclasses import dataclass
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,15 @@ from .parsing import mask_document
 
 DNI_LETTERS = "TRWAGMYFPDXBNJZSQVHLCKE"
 DEFAULT_PROFILE = "default"
+# Estado aproximado de la validez: no se da la fecha exacta porque es un dato del login.
+VALIDITY_TEXT = {
+    "permanent": "permanente",
+    "expired": "caducado",
+    "within_30_days": "caduca en menos de 30 días",
+    "within_90_days": "caduca en menos de 3 meses",
+    "valid": "vigente",
+    "unknown": "fecha de validez desconocida",
+}
 _PROFILE_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
 
 
@@ -95,6 +105,23 @@ class Profile:
     phone: str = ""
     email: str = ""
 
+    def validity(self, today: date | None = None) -> str:
+        """`permanent`, `expired`, `within_30_days`, `within_90_days`, `valid` o `unknown`."""
+        if self.valid_until == "PERMANENTE":
+            return "permanent"
+        try:
+            until = datetime.strptime(self.valid_until, "%d/%m/%Y").date()
+        except ValueError:
+            return "unknown"
+        left = (until - (today or date.today())).days
+        if left < 0:
+            return "expired"
+        if left <= 30:
+            return "within_30_days"
+        if left <= 90:
+            return "within_90_days"
+        return "valid"
+
     def masked(self) -> dict[str, Any]:
         def hide(value: str, keep: int = 3) -> str:
             return "*" * max(len(value) - keep, 0) + value[-keep:] if value else ""
@@ -112,6 +139,7 @@ class Profile:
                 if self.valid_until == "PERMANENTE"
                 else "**/**/" + self.valid_until[-4:]
             ),
+            "validity": self.validity(),
             "support_number": hide(self.support_number),
             "phone": hide(self.phone),
             "email": email,

@@ -403,6 +403,59 @@ def redact(text: str) -> str:
     return text
 
 
+# Valores sintéticos de las fixtures: las páginas anonimizadas siguen siendo HTML válido y
+# se pueden usar tal cual en tests o adjuntar a una incidencia.
+_ANONYMIZE = (
+    (re.compile(r";jsessionid=[^\s\"'?#]*", re.IGNORECASE), ""),
+    (re.compile(r"\b[XYZ]\d{7}[A-Z]\b"), "X0000000T"),
+    (re.compile(r"\b\d{8}[A-Z]\b"), "00000000T"),
+    (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "persona@example.com"),
+    (re.compile(r"(?<![\d+])(?:\+34[\s.-]?)?[6-9]\d{2}(?:[\s.-]?\d{3}){2}(?!\d)"), "600000000"),
+    (re.compile(r"\b[A-Z]\d{6}\b"), "D654321"),  # números de cita
+)
+
+
+LOGIN_FIELDS = frozenset(
+    {
+        "idDocumento",
+        "numDocumento",
+        "letraDocumento",
+        "codEquipo",
+        "fechaValidez",
+        "numSoporte",
+        "codSeguridad",
+        "tipoCaptcha",
+    }
+)
+
+
+def missing_login_fields(doc: BeautifulSoup) -> list[str]:
+    """Campos que envía el login (DNI) y que faltan en el formulario `Autentificar.action`,
+    más `jcaptcha.jpg` si la página ya no muestra ese captcha."""
+    form = next(
+        (f for f in doc.find_all("form") if "Autentificar" in str(f.get("action", ""))), None
+    )
+    names = {str(i.get("name")) for i in form.find_all(["input", "select"])} if form else set()
+    missing = sorted(LOGIN_FIELDS - names)
+    if not doc.find("img", src=re.compile(r"jcaptcha\.jpg")):
+        missing.append("jcaptcha.jpg")
+    return missing
+
+
+def anonymize(text: str, known: dict[str, str] | None = None) -> str:
+    """Sustituye datos personales por los valores sintéticos de las fixtures.
+
+    `known` son valores exactos del perfil (documento, soporte, validez...) y su sustituto; se
+    aplican antes que los patrones genéricos.
+    """
+    for value, replacement in sorted((known or {}).items(), key=lambda kv: -len(kv[0])):
+        if value:
+            text = text.replace(value, replacement)
+    for pattern, replacement in _ANONYMIZE:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 def main_text(doc: BeautifulSoup) -> str:
     content = doc.find("div", class_="CONTENIDO")
     return clean(content.get_text(" ")) if isinstance(content, Tag) else ""

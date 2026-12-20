@@ -188,3 +188,31 @@ def test_calendar_with_unreadable_slot_links_is_site_changed() -> None:
     html = fixture("calendar_santiago.html").replace('<div class="hora">', '<div class="h">')
     with pytest.raises(SiteChanged):
         p.parse_calendar(p.soup(html))
+
+
+def test_anonymize_keeps_structure_and_removes_personal_data() -> None:
+    from cita_dni.parsing import anonymize
+
+    text = (
+        '<a href="Consultar.action;jsessionid=AB12CD.node1?x=1">Documento: 12345678Z</a> '
+        "NIE X1234567L · ana.perez@correo.es · +34 611 222 333 · Nº de cita: D246813 · "
+        "Equipo 15771L6D1 · Fecha 03/02/2027 · soporte BCD123456"
+    )
+    out = anonymize(text, {"BCD123456": "AAA000000", "12345678": "00000000"})
+    for secret in ("12345678", "X1234567L", "ana.perez", "611", "D246813", "BCD123456", "AB12CD"):
+        assert secret not in out
+    assert "00000000T" in out and "X0000000T" in out and "persona@example.com" in out
+    assert "600000000" in out and "D654321" in out and "AAA000000" in out
+    assert "15771L6D1" in out and "03/02/2027" in out  # códigos y fechas públicos intactos
+    assert 'href="Consultar.action?x=1"' in out
+
+
+def test_login_form_fields_are_checked() -> None:
+    from cita_dni.parsing import missing_login_fields
+
+    page = fixture("login_form.html")
+    assert missing_login_fields(p.soup(page)) == []
+    changed = page.replace('name="codSeguridad"', 'name="captchaText"').replace(
+        "jcaptcha.jpg", "captcha.png"
+    )
+    assert missing_login_fields(p.soup(changed)) == ["codSeguridad", "jcaptcha.jpg"]

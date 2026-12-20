@@ -23,6 +23,9 @@ def fake_client(site: FakeSite, dirs: Path, monkeypatch: pytest.MonkeyPatch) -> 
             store or SessionStore(profile=opts.profile),
             transport=httpx.MockTransport(site.handler),
             sleep=lambda _: None,
+            dump_dir=opts.dump_dir,
+            dump_raw=opts.dump_raw,
+            dump_known=cli._dump_known(opts) if opts.dump_dir and not opts.dump_raw else None,
         )
 
     monkeypatch.setattr(cli, "_client", make)
@@ -348,3 +351,108 @@ def test_profile_remove_needs_confirmation(profile: Profile, dirs: Path) -> None
 
     code, _ = run("profile", "remove", "hijo", "--yes")
     assert code == ExitCode.USAGE
+
+
+def test_booking_saves_a_calendar_file(profile: Profile, site: FakeSite) -> None:
+    logged_in()
+    code, data = run(
+        "book", "--office", "15771L6D1", "--date", "2027-02-03", "--time", "12:48", "--yes"
+    )
+    assert code == 0 and data["calendar_ics"].endswith("receipts/cita-D654321.ics")
+    text = Path(data["calendar_ics"]).read_text()
+    assert "UID:D654321@cita-dni" in text and "FELICIANO BARRERA" in text
+    assert data["summary"]["office_address"].startswith("RUA FELICIANO")
+
+    code, data = run("appointments", "--ics")
+    assert Path(data["appointments"][0]["calendar_ics"]).exists()
+
+
+def test_book_first_stops_at_the_summary(profile: Profile, site: FakeSite) -> None:
+    logged_in()
+    code, data = run("book", "--first", "--office", "15771l6d1")
+    assert code == ExitCode.NEEDS_HUMAN and data["status"] == "confirmation_required"
+    assert data["chosen"] == "first" and data["summary"]["time"] == "11:48"
+    assert data["confirm_command"] == (
+        "cita-dni book --office 15771L6D1 --date 2027-02-03 --time 11:48 --tramite dni --yes"
+    )
+    assert "GestionarCita_solicitar.action" not in site.paths()
+
+
+def test_book_first_validates_its_options(profile: Profile) -> None:
+    for args in (
+        ("--first", "--office", "15771L6D1", "--yes"),  # el hueco podría cambiar
+        ("--first", "--office", "15771L6D1", "--date", "2027-02-03"),
+        ("--first",),
+        ("--first", "--office", "15771L6D1", "--province", "15"),
+        ("--first", "--office", "15771L6D1", "-w", "lun"),
+        ("--office", "15771L6D1", "--date", "2027-02-03", "--time", "12:48", "-p", "15"),
+        ("--office", "15771L6D1"),
+    ):
+        code, _ = run("book", *args)
+        assert code == ExitCode.USAGE, args
+
+
+def test_first_slot_picks_the_earliest_and_filters(profile: Profile) -> None:
+    from datetime import date
+
+    from cita_dni.errors import Rejected
+    from cita_dni.models import Procedure, Slot
+
+    slots = [
+        Slot(date(2027, 1, 12), "10:00", "15381A6D1", "A CORUÑA"),
+        Slot(date(2027, 1, 11), "12:00", "15771L6D1", "SANTIAGO"),
+        Slot(date(2027, 1, 11), "09:30", "15381A6D1", "A CORUÑA"),
+    ]
+
+    class Stub:
+        def quick(self, *args: object, **kwargs: object) -> tuple[list[Slot], str, None]:
+            return list(slots), "", None
+
+    def first(**kwargs: Any) -> Slot:
+        options: dict[str, Any] = dict(
+            province="15", office=None, localities=None, date_from=None, date_to=None,
+            weekdays=None, hours=None,
+        )  # fmt: skip
+        options.update(kwargs)
+        return cli._first_slot(Stub(), Procedure.DNI, **options)  # type: ignore[arg-type]
+
+    assert (first().date, first().time) == (date(2027, 1, 11), "09:30")
+    slots.clear()
+    with pytest.raises(Rejected) as info:
+        first()
+    assert info.value.details["reason"] == "no_slots"
+
+
+def test_profile_list_and_doctor_warn_before_expiry(profile: Profile) -> None:
+    from datetime import date, timedelta
+
+    soon = (date.today() + timedelta(days=20)).strftime("%d/%m/%Y")
+    run(*HIJO[:-4], "--valid-until", soon, "--support", "BBB000000")
+    listed = {p["name"]: p for p in run("profile", "list")[1]["profiles"]}
+    assert listed["default"]["validity"] == "valid"
+    assert listed["hijo"]["validity"] == "within_30_days"
+    assert soon not in json.dumps(listed)  # no se da la fecha exacta
+
+    _, data = run("--profile", "hijo", "doctor", "--offline")
+    warn = [c for c in data["checks"] if c["name"] == "validity"]
+    assert warn and warn[0]["status"] == "warn" and "30 días" in warn[0]["detail"]
+
+
+def test_dumps_are_anonymized_unless_raw(profile: Profile, site: FakeSite, dirs: Path) -> None:
+    from conftest import fixture
+
+    logged_in()
+    secret = "Documento 12345678Z · persona.real@correo.es · 611222333 · cita D246813"
+    page = fixture("menu.html").replace("</body>", f"<p>{secret}</p></body>")
+    site.routes["SeleccionOperacion.action"] = lambda r: httpx.Response(200, text=page)
+
+    dump = dirs / "dump"
+    code, _ = run("--dump-dir", str(dump), "status")
+    assert code == 0
+    saved = "".join(p.read_text() for p in dump.iterdir())
+    assert "12345678" not in saved and "persona.real" not in saved and "611222333" not in saved
+    assert "D246813" not in saved and "00000000T" in saved
+
+    raw = dirs / "raw"
+    run("--dump-dir", str(raw), "--dump-raw", "status")
+    assert "12345678Z" in "".join(p.read_text() for p in raw.iterdir())
