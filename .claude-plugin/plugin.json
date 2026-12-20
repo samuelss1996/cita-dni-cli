@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
+  "name": "cita-dni",
+  "version": "0.2.0",
+  "description": "Consulta, reserva y anula cita previa del DNI o el pasaporte (citapreviadnie.es) con la CLI cita-dni. El captcha y la confirmación los da siempre la persona.",
+  "author": {
+    "name": "samuelss1996",
+    "url": "https://github.com/samuelss1996"
+  },
+  "homepage": "https://github.com/samuelss1996/cita-dni-cli",
+  "repository": "https://github.com/samuelss1996/cita-dni-cli",
+  "license": "MIT",
+  "keywords": ["dni", "pasaporte", "cita previa", "spain", "cli"]
+}

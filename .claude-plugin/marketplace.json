@@ -1,0 +1,15 @@
+{
+  "name": "cita-dni",
+  "description": "Plugin de la CLI cita-dni: cita previa del DNI o el pasaporte en citapreviadnie.es.",
+  "owner": {
+    "name": "samuelss1996",
+    "url": "https://github.com/samuelss1996"
+  },
+  "plugins": [
+    {
+      "name": "cita-dni",
+      "source": "./",
+      "description": "Cita previa del DNI o el pasaporte con la CLI cita-dni: buscar huecos, reservar, consultar y anular, con el captcha siempre a la persona."
+    }
+  ]
+}

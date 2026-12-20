@@ -23,12 +23,13 @@ Proyecto independiente, sin relación con la Policía Nacional ni con el Ministe
 Necesita Linux o macOS y [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv tool install git+https://github.com/samuelss1996/cita-dni-cli@v0.1.0
+uv tool install cita-dni      # desde PyPI (o: pipx install cita-dni)
 cita-dni doctor --offline     # comprueba instalación y perfil
 ```
 
-Para la última versión de `main`, quita `@v0.1.0`. Para actualizar:
-`uv tool upgrade cita-dni`. Desde una copia del repositorio: `uv tool install --editable .`.
+Para actualizar: `uv tool upgrade cita-dni`. La última versión de `main`:
+`uv tool install git+https://github.com/samuelss1996/cita-dni-cli`. Desde una copia del
+repositorio: `uv tool install --editable .`.
 
 ## Uso
 
@@ -105,14 +106,17 @@ sin que el agente vea más datos de los necesarios:
   los datos enmascarados. Para otras personas, `--profile NOMBRE`; cada respuesta incluye
   `profile_name`.
 
-La skill está en [skills/cita-dni/SKILL.md](skills/cita-dni/SKILL.md), con la referencia
-completa en [skills/cita-dni/references/commands.md](skills/cita-dni/references/commands.md).
-Para Claude Code:
+La skill está en [skills/cita-dni/SKILL.md](https://github.com/samuelss1996/cita-dni-cli/blob/main/skills/cita-dni/SKILL.md), con la referencia
+completa en [skills/cita-dni/references/commands.md](https://github.com/samuelss1996/cita-dni-cli/blob/main/skills/cita-dni/references/commands.md).
+En Claude Code se instala como plugin (este repositorio es también su marketplace):
 
-```bash
-git clone https://github.com/samuelss1996/cita-dni-cli ~/src/cita-dni-cli
-ln -s ~/src/cita-dni-cli/skills/cita-dni ~/.claude/skills/cita-dni
+```text
+/plugin install cita-dni --marketplace samuelss1996/cita-dni-cli
 ```
+
+En versiones anteriores de Claude Code, `/plugin marketplace add samuelss1996/cita-dni-cli` y
+después `/plugin install cita-dni@cita-dni`. Para otros agentes, copia o enlaza
+`skills/cita-dni/` donde el agente busque sus skills. La CLI se instala aparte (arriba).
 
 ### Códigos de salida
 
@@ -136,7 +140,7 @@ Funciona contra la web real: login, búsqueda, reserva, consulta y anulación ve
 2026-12-20 con el DNI y también con una cita de pasaporte. «Ambos» está comprobado hasta el
 resumen de la cita, sin reservar. El acceso con NIE está implementado según el formulario de la web, pero no se ha
 probado con un NIE real. No hay modificación de cita (se anula y se vuelve a reservar), citas
-múltiples (solicitante con acompañantes) ni vigilancia de huecos. Los cambios están en [CHANGELOG.md](CHANGELOG.md).
+múltiples (solicitante con acompañantes) ni vigilancia de huecos. Los cambios están en [CHANGELOG.md](https://github.com/samuelss1996/cita-dni-cli/blob/main/CHANGELOG.md).
 
 Si la web cambia, la CLI termina con el código 7 (`site_changed`) en vez de dar resultados
 vacíos. `--dump-dir DIR` guarda las páginas recibidas para depurar, anonimizadas (documento,
@@ -151,10 +155,10 @@ uv sync && uv run pytest && uv run ruff check . && uv run mypy
 uv run pytest -m live      # una petición a la web real: la pantalla de entrada sigue igual
 ```
 
-Las reglas para contribuir (también para agentes de IA) están en [AGENTS.md](AGENTS.md), la
-estructura del código en [docs/architecture.md](docs/architecture.md) y el proceso de versiones
-en [RELEASING.md](RELEASING.md).
+Las reglas para contribuir (también para agentes de IA) están en [AGENTS.md](https://github.com/samuelss1996/cita-dni-cli/blob/main/AGENTS.md), la
+estructura del código en [docs/architecture.md](https://github.com/samuelss1996/cita-dni-cli/blob/main/docs/architecture.md) y el proceso de versiones
+en [RELEASING.md](https://github.com/samuelss1996/cita-dni-cli/blob/main/RELEASING.md).
 
 ## Licencia
 
-[MIT](LICENSE).
+[MIT](https://github.com/samuelss1996/cita-dni-cli/blob/main/LICENSE).
