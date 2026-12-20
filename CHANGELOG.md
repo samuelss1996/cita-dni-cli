@@ -19,6 +19,12 @@
 - `--dump-dir` anonimiza las páginas (documento, soporte, validez, móvil, correo, números de cita)
   y no guarda PDF; `--dump-raw` las guarda tal cual.
 - `doctor` comprueba también que el formulario de entrada conserve sus campos y el captcha.
+- Pasaporte y «ambos» comprobados contra la web real hasta el resumen de la cita.
+- Corregido: al cambiar de trámite en la misma sesión, `slots` enseñaba los huecos del trámite
+  anterior (la web fija la agenda con el primer trámite elegido tras el menú). La CLI pasa ahora
+  por el menú antes de elegir el trámite.
+- `book` comprueba que el resumen de la web es del trámite pedido.
+- Una página vacía de la web da `unavailable` (código 5) en vez de `site_changed`.
 - Prueba `pytest -m live` y comprobación semanal en GitHub Actions contra la pantalla de entrada
   real; plantilla de incidencia.
 

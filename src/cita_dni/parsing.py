@@ -133,6 +133,11 @@ def expect(doc: BeautifulSoup, *kinds: PageKind) -> PageKind:
             "La web de cita previa dice que la información no está disponible temporalmente.",
             hint="Vuelve a intentarlo en unos minutos.",
         )
+    if kind is PageKind.UNKNOWN and not clean(doc.get_text(" ")):
+        raise Unavailable(
+            "La web ha devuelto una página vacía.",
+            hint="Suele ser pasajero: vuelve a intentarlo en unos segundos, sin repetir en bucle.",
+        )
     errors = page_errors(doc)
     if errors:
         raise Rejected("; ".join(errors))

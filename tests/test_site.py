@@ -10,7 +10,7 @@ from cita_dni.errors import Blocked, NotLoggedIn, Rejected
 from cita_dni.models import Procedure
 from cita_dni.provinces import find_province
 from cita_dni.site import CaptchaInvalid, SiteClient
-from conftest import FakeSite
+from conftest import FakeSite, fixture
 
 
 def login(client: SiteClient, profile: Profile, answer: str = "AB12") -> None:
@@ -181,6 +181,36 @@ def test_prepare_booking_detects_summary_mismatch(
     # El formulario capturado es de las 13:48; pedir las 11:48 debe detectar la discrepancia.
     with pytest.raises(SiteChanged):
         client.prepare_booking("15771L6D1", Procedure.DNI, date(2027, 2, 3), "11:48")
+
+
+def test_prepare_booking_checks_the_procedure(
+    site: FakeSite, profile: Profile, make_client: Callable[[], SiteClient]
+) -> None:
+    from cita_dni.errors import SiteChanged
+
+    passport = fixture("booking_form.html").replace("DNI.", "Pasaporte.")
+    site.routes["ConfigurarCita_solicitar.action"] = lambda r: httpx.Response(200, text=passport)
+    client = make_client()
+    login(client, profile)
+    with pytest.raises(SiteChanged, match="Pasaporte"):
+        client.prepare_booking("15771L6D1", Procedure.DNI, date(2027, 2, 3), "13:48")
+
+
+def test_procedure_is_chosen_right_after_the_menu(
+    site: FakeSite, profile: Profile, make_client: Callable[[], SiteClient]
+) -> None:
+    # La web fija la agenda con el primer trámite elegido tras el menú: sin volver a pasar por
+    # él, pedir otro trámite enseñaría los huecos del anterior.
+    client = make_client()
+    login(client, profile)
+    client.offices(find_province("15"), Procedure.DNI)
+    client.offices(find_province("15"), Procedure.PASSPORT)
+    paths = site.paths()
+    starts = [i for i, path in enumerate(paths) if path == "InicioTramite.action"]
+    assert len(starts) == 2
+    assert all(paths[i - 1] == "SeleccionOperacion.action" for i in starts)
+    client.prepare_booking("15771L6D1", Procedure.DNI, date(2027, 2, 3), "13:48")
+    assert site.paths().count("SeleccionOperacion.action") == 3  # sin visitas repetidas
 
 
 def test_confirm_booking_posts_contact_and_consent(

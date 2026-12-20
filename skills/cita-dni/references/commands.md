@@ -13,7 +13,10 @@ Opciones globales (delante o detrás del comando):
 | `--version` | Versión |
 
 Las fechas se aceptan como `AAAA-MM-DD` o `dd/mm/aaaa`, y la salida JSON las da en ISO.
-`--tramite` admite `dni`, `pasaporte` o `ambos` (por defecto `dni`).
+`--tramite` admite `dni`, `pasaporte` o `ambos` (por defecto `dni`). Cada uno tiene su agenda;
+`ambos` es una cita con dos expediciones («DNI+Pasaporte» en el resumen). La web fija la agenda
+con el primer trámite elegido tras su menú, así que la CLI pasa por el menú antes de elegirlo.
+`book` comprueba que el resumen es del trámite pedido; si no, código 7 y no reserva nada.
 
 Las respuestas en stdout incluyen `ok`, `profile_name` (el perfil usado) y `status`.
 
@@ -33,7 +36,8 @@ Cualquier otro código distinto de 0 deja stdout vacío y escribe en stderr:
 ```
 
 `type` es uno de `usage`, `not_logged_in`, `unavailable`, `blocked`, `site_changed`,
-`rejected`, `profile`, `cancelled_by_user` o `error` (fallo interno). Los errores de argumentos
+`rejected`, `profile`, `cancelled_by_user` o `error` (fallo interno). Una página vacía de la
+web da `unavailable` (código 5): suele ser pasajero. Los errores de argumentos
 que detecta el propio parser (opción que falta, valor fuera de rango) también siguen este
 formato, con `type: "usage"`. Con `--format pretty` los errores son texto en stderr.
 

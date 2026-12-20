@@ -125,6 +125,21 @@ def test_booking_form_summary() -> None:
     assert summary.hidden_fields == {"op": "obMeses"}
 
 
+def test_passport_booking_form_summary() -> None:
+    summary = p.parse_booking_form(p.soup(fixture("booking_form_passport.html")))
+    assert (summary.office_code, summary.date, summary.time) == (
+        "15341L6D1",
+        date(2026, 12, 21),
+        "09:12",
+    )
+    assert (summary.procedure, summary.expeditions) == ("Pasaporte", "1")
+
+
+def test_empty_page_is_unavailable_not_site_changed() -> None:
+    with pytest.raises(Unavailable):
+        p.expect(p.soup("<html><head></head><body></body></html>"), PageKind.OFFICES)
+
+
 def test_unknown_page_is_site_changed_not_empty() -> None:
     with pytest.raises(SiteChanged):
         p.parse_calendar(p.soup("<html><h1>Selección de cita</h1></html>"))

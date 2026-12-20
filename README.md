@@ -80,7 +80,8 @@ el bloqueo son comunes. `--profile` vale delante o detrás del comando, y tambi�
 `CITA_DNI_PROFILE`.
 
 `-p` es `--province`: acepta el código INE (`15`) o el nombre (`"A Coruña"`).
-`--tramite dni|pasaporte|ambos` elige la agenda. La sesión de la web caduca tras 10 minutos sin
+`--tramite dni|pasaporte|ambos` elige la agenda (cada trámite tiene la suya; `ambos` es una
+cita con las dos expediciones). La sesión de la web caduca tras 10 minutos sin
 actividad. Si algo no funciona, `cita-dni doctor` revisa instalación, perfil, sesión y que la
 web responda (una sola petición), sin mostrar datos personales, y avisa si el documento ha
 caducado o caduca en menos de 3 meses.
@@ -131,7 +132,8 @@ ln -s ~/src/cita-dni-cli/skills/cita-dni ~/.claude/skills/cita-dni
 ## Estado
 
 Funciona contra la web real: login, búsqueda, reserva, consulta y anulación verificadas el
-2026-12-20. El acceso con NIE está implementado según el formulario de la web, pero no se ha
+2026-12-20 con el DNI. Pasaporte y «ambos» están comprobados hasta el resumen de la cita, sin
+reservar. El acceso con NIE está implementado según el formulario de la web, pero no se ha
 probado con un NIE real. No hay modificación de cita (se anula y se vuelve a reservar), citas
 múltiples (solicitante con acompañantes) ni vigilancia de huecos. Los cambios están en [CHANGELOG.md](CHANGELOG.md).
 

@@ -82,6 +82,9 @@ class SiteClient:
         self.dump_dir = dump_dir
         self.dump_raw = dump_raw
         self.dump_known = dump_known or {}
+        # La web fija la agenda (DNI, pasaporte o ambos) con el primer trámite que se elige tras
+        # pasar por el menú; elegir otro después cambia los títulos, pero no los huecos.
+        self._at_menu = False
         self._sleep = sleep
         self._clock = clock
         self._dump_counter = len(list(dump_dir.iterdir())) if dump_dir and dump_dir.exists() else 0
@@ -142,6 +145,7 @@ class SiteClient:
         client: httpx.Client | None = None,
     ) -> httpx.Response:
         self._throttle()
+        self._at_menu = False
         try:
             if client is None:
                 response = self.http.request(
@@ -343,6 +347,8 @@ class SiteClient:
 
     def _select_procedure(self, procedure: Procedure) -> None:
         self._require_session()
+        if not self._at_menu:
+            self.menu()
         doc = self._page(f"InicioTramite.action?idDocumento={procedure.site_code}")
         self._expect(doc, PageKind.PROVINCES)
 
@@ -534,6 +540,12 @@ class SiteClient:
         summary = p.parse_booking_form(doc)
         if summary.date != day or summary.time != time_ or summary.office_code != office.code:
             raise SiteChanged("El resumen de la cita no coincide con el hueco elegido.")
+        expected = _SUMMARY_PROCEDURES[procedure.site_code]
+        if summary.procedure.casefold() != expected.casefold():
+            raise SiteChanged(
+                f"El resumen es de «{summary.procedure}» y se pidió {procedure.value}; no se ha "
+                "reservado nada."
+            )
         return replace(summary, office_address=office.address)
 
     def confirm_booking(self, summary: BookingSummary, *, phone: str, email: str) -> BookingResult:
@@ -583,7 +595,9 @@ class SiteClient:
         self._require_session()
         doc = self._page("SeleccionOperacion.action")
         self._expect(doc, PageKind.MENU)
-        return p.parse_menu(doc)
+        menu = p.parse_menu(doc)
+        self._at_menu = True
+        return menu
 
     def appointments(self) -> list[Appointment]:
         """Citas activas del documento con el que se ha iniciado sesión."""
@@ -635,6 +649,8 @@ class SiteClient:
 
 
 _PROCEDURE_NAMES = {"D": "dni", "P": "pasaporte", "X": "ambos"}
+# Cómo nombra cada trámite el resumen de la web («Solicitud de Trámite para …»).
+_SUMMARY_PROCEDURES = {"D": "DNI", "P": "Pasaporte", "X": "DNI+Pasaporte"}
 
 
 class CaptchaInvalid(Rejected):

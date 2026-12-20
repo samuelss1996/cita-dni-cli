@@ -118,7 +118,9 @@ cita-dni offices --province 15 --tramite dni
 cita-dni slots --office 15771L6D1 --tramite dni --days 3
 ```
 
-`--tramite` es `dni`, `pasaporte` o `ambos`; cada uno tiene su propia agenda y sus huecos.
+`--tramite` es `dni`, `pasaporte` o `ambos`; cada uno tiene su propia agenda y sus huecos (el
+pasaporte suele tener más). `ambos` es una sola cita con dos expediciones (DNI y pasaporte). Con
+una cita de DNI activa, la web solo deja pedir la del pasaporte.
 Presenta pocas opciones (las primeras fechas y horas, la oficina y su dirección) y deja que
 la persona elija.
 
