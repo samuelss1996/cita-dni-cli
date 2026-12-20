@@ -231,3 +231,9 @@ def test_login_form_fields_are_checked() -> None:
         "jcaptcha.jpg", "captcha.png"
     )
     assert missing_login_fields(p.soup(changed)) == ["codSeguridad", "jcaptcha.jpg"]
+
+
+def test_unexpected_appointment_number_is_site_changed() -> None:
+    html = fixture("appointment_consult.html").replace("D654321.", "../../x.")
+    with pytest.raises(SiteChanged):
+        p.parse_appointment(p.soup(html))

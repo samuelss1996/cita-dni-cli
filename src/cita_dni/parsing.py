@@ -529,8 +529,13 @@ def parse_appointment(doc: BeautifulSoup, *, position: int | None = None) -> App
     procedure = values.get("datos del trámite") or values.get("trámite") or ""
     if not number or not office_match or "fecha" not in values:
         raise SiteChanged("No se encontraron el número, la oficina o la fecha de la cita.")
+    number = number.split()[0].rstrip(".")
+    # Hoy es una letra y seis cifras; se admite algo más, pero nunca caracteres que puedan
+    # colarse en el nombre del justificante (`cita-<número>.pdf`).
+    if not re.fullmatch(r"[A-Z0-9]{4,12}", number):
+        raise SiteChanged("El número de cita no tiene el formato esperado.")
     return Appointment(
-        number=number.split()[0].rstrip("."),
+        number=number,
         office_name=office_match.group(1).strip(),
         office_code=office_match.group(2),
         date=parse_long_date(values["fecha"]),
