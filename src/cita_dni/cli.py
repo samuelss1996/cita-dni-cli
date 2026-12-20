@@ -609,13 +609,18 @@ def _captcha_payload(
     return data
 
 
-def _show_captcha(challenge: CaptchaChallenge, open_image: bool) -> None:
+CAPTCHA_WIDTH = 90  # columnas: la mitad de los 180 píxeles de la imagen, sin perder trazos
+
+
+def _show_captcha(
+    challenge: CaptchaChallenge, open_image: bool, width: int = CAPTCHA_WIDTH
+) -> None:
     err.print("\nCaptcha (escribe los caracteres que veas):")
     if err.is_terminal:
         with contextlib.suppress(Exception):  # la imagen sigue disponible en el archivo
             # Directo a la terminal: Rich contaría los códigos de color como texto y
             # partiría cada fila de la imagen en muchas líneas.
-            err.file.write(render_ansi(challenge.image, max_width=err.width) + "\n")
+            err.file.write(render_ansi(challenge.image, max_width=min(width, err.width)) + "\n")
             err.file.flush()
     err.print(f"[dim]Imagen: {challenge.image}[/]")
     if challenge.audio:
@@ -638,6 +643,15 @@ def login(
     open_image: Annotated[
         bool, typer.Option("--open", help="Abre la imagen con el visor.")
     ] = False,
+    captcha_width: Annotated[
+        int,
+        typer.Option(
+            "--captcha-width",
+            min=30,
+            envvar="CITA_DNI_CAPTCHA_WIDTH",
+            help="Ancho en columnas del captcha dibujado en la terminal (la imagen mide 180).",
+        ),
+    ] = CAPTCHA_WIDTH,
 ) -> None:
     """Inicia sesión con los datos del perfil. El captcha lo resuelve siempre una persona.
 
@@ -658,7 +672,7 @@ def login(
                         opts,
                         _captcha_payload(challenge, exc.message),
                         _then(
-                            lambda: _show_captcha(challenge, open_image),
+                            lambda: _show_captcha(challenge, open_image, captcha_width),
                             lambda: err.print(f"[red]{message}[/] Vuelve a intentarlo."),
                         ),
                         exit_code=ExitCode.NEEDS_HUMAN,
@@ -674,7 +688,7 @@ def login(
                     opts,
                     _captcha_payload(challenge),
                     _then(
-                        lambda: _show_captcha(challenge, open_image),
+                        lambda: _show_captcha(challenge, open_image, captcha_width),
                         lambda: err.print(
                             f"Completa con: {opts.command('login --captcha <TEXTO>')}"
                         ),
@@ -682,7 +696,7 @@ def login(
                     exit_code=ExitCode.NEEDS_HUMAN,
                 )
             for _ in range(5):
-                _show_captcha(challenge, open_image)
+                _show_captcha(challenge, open_image, captcha_width)
                 answer = typer.prompt(
                     "Captcha (vacío para pedir otro)", default="", show_default=False, err=True
                 ).strip()

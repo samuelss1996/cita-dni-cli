@@ -89,7 +89,7 @@ Un perfil que no existe da el código 9, con un `hint` que nombra el perfil.
 El acceso con NIE está implementado según el formulario de la web, pero no se ha probado
 con un NIE real.
 
-## `login [--captcha TEXTO] [--new] [--audio] [--open]`
+## `login [--captcha TEXTO] [--new] [--audio] [--open] [--captcha-width N]`
 
 - Sin `--captcha`: abre una sesión nueva y descarga el captcha. En una terminal interactiva lo
   dibuja y lo pregunta con `--format pretty`; en JSON (por defecto) o sin TTY devuelve el
@@ -103,6 +103,8 @@ con un NIE real.
 
 - Si ya hay una sesión viva, responde `logged_in` con `already: true`. `--new` fuerza un
   captcha nuevo.
+- `--captcha-width N` (o `CITA_DNI_CAPTCHA_WIDTH`): ancho en columnas del captcha dibujado en la
+  terminal, de 30 en adelante; por defecto 90, y nunca más que la terminal. Solo afecta al dibujo.
 - `--audio` descarga también `captcha.mp3` (`captcha_audio`), para quien no pueda ver la imagen.
 - `--captcha TEXTO` completa el login: `{"status": "logged_in", "expires_in_seconds": 599}`. Si
   el texto es incorrecto, devuelve otra vez `captcha_required` con `previous_error`.

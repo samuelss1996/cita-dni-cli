@@ -2,8 +2,8 @@
 
 ## Sin publicar
 
-- El captcha se dibuja bien en la terminal (antes salía partido en cientos de líneas) y se
-  ajusta a su ancho.
+- El captcha se dibuja bien en la terminal (antes salía partido en cientos de líneas), a 90
+  columnas por defecto; `login --captcha-width N` (o `CITA_DNI_CAPTCHA_WIDTH`) lo cambia.
 - Skill: aclarada la distinción entre captcha pendiente y confirmación de una operación,
   manteniendo el perfil en los distintos pasos.
 - Perfiles para varias personas: `--profile NOMBRE` (o `-P`, `CITA_DNI_PROFILE`), con su propio

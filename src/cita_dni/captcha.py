@@ -14,10 +14,10 @@ def render_ansi(image_path: Path, max_width: int | None = None) -> str:
     columns = max_width or shutil.get_terminal_size((100, 24)).columns
     with Image.open(image_path) as img:
         rgb = img.convert("RGB")
-        width = min(rgb.width, max(40, columns - 2))
+        width = min(rgb.width, max(30, columns - 2))
         height = max(2, round(rgb.height * width / rgb.width))
         height += height % 2
-        rgb = rgb.resize((width, height))
+        rgb = rgb.resize((width, height), Image.Resampling.LANCZOS)
         data = list(rgb.getdata())
         lines: list[str] = []
         for y in range(0, height, 2):

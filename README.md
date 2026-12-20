@@ -45,6 +45,7 @@ export CITA_DNI_FORMAT=pretty
 cita-dni profile set
 
 # 2. Iniciar sesión: dibuja el captcha en la terminal y te lo pregunta
+#    (--captcha-width 60, o CITA_DNI_CAPTCHA_WIDTH, para verlo más pequeño)
 cita-dni login
 
 # 3. Buscar
