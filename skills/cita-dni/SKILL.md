@@ -13,9 +13,17 @@ Los errores van a stderr como `{"error": {"type", "message", "exit_code", "hint"
 vacío. El código de salida dice qué hacer (tabla al final). No uses `--format pretty`: es para
 personas. Referencia completa: [references/commands.md](references/commands.md).
 
+Con código 4 distingue el `status`: `captcha_required` pide la transcripción de una imagen;
+`confirmation_required` pide aprobar una operación concreta. Mantén el mismo `--profile`
+durante todos los pasos y ejecuta los comandos devueltos por la CLI respetando su alcance.
+
 Si `cita-dni` no está en el PATH, instálala con
 `uv tool install git+https://github.com/samuelss1996/cita-dni-cli`. Si algo falla sin motivo
 claro, `cita-dni doctor` revisa instalación, perfil, sesión y web sin mostrar datos personales.
+
+Para asegurar JSON aunque la terminal de la persona use `pretty`, indica
+`CITA_DNI_FORMAT=json` en el entorno de cada comando o usa `--format json`. No cambies
+la configuración persistente de la persona para ello.
 
 ## Reglas que no se negocian
 

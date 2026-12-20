@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Skill: aclarada la distinción entre captcha pendiente y confirmación de una operación,
+  manteniendo el perfil en los distintos pasos.
 - Perfiles para varias personas: `--profile NOMBRE` (o `-P`, `CITA_DNI_PROFILE`), con su propio
   perfil y su propia sesión; `profile list` y `profile remove`. El bloqueo y la pausa entre
   peticiones son comunes a todos los perfiles.
